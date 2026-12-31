@@ -1,0 +1,124 @@
+# 主流程 1：登录 → 浏览 → 加购 → 结算（报价/地址/配送）→ 沙箱支付 → 订单详情
+#
+# 运行环境（本仓库开发机无模拟器/真机，未在本机执行；需 Maestro CLI + 已构建的 Android/iOS 壳工程）：
+#   maestro test e2e/flows/01-login-browse-checkout-pay.yaml \
+#     -e APP_ID=com.niceshoply.app \
+#     -e APP_TEST_EMAIL=... -e APP_TEST_PASSWORD=...
+#
+# 前置测试数据：
+# - 测试账号下有至少一个默认收货地址（否则先执行 04-address-create.yaml）；
+# - 后端支付渠道使用 sandbox（默认），POST /orders/{id}/payments 返回 pending 后由 GET /payments/{id} 轮询确认 succeeded；
+# - 首页种子数据中存在可购买商品（建议单规格或仅一个选择型规格组，多规格组需按实际 optionId/valueId 补充
+#   `tapOn: { id: "product-option-{optionId}-{valueId}" }` 步骤）。
+# 说明：账号密码登录路径用于稳定的自动化；OIDC PKCE 登录可在 login-screen 改点 `login-oidc-button` 由系统浏览器完成授权。
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "home-screen"
+# 进入登录页（账号密码登录；登录成功后 reset 到首页）
+- tapOn:
+    id: "home-account-button"
+- assertVisible:
+    id: "login-screen"
+- tapOn:
+    id: "login-email-input"
+- inputText: ${APP_TEST_EMAIL}
+- tapOn:
+    id: "login-password-input"
+- inputText: ${APP_TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit-button"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000
+# 浏览：打开第一个商品详情
+- tapOn:
+    id: "home-product-.*"
+    index: 0
+- assertVisible:
+    id: "product-detail-screen"
+- assertVisible:
+    id: "product-detail-name"
+- assertVisible:
+    id: "product-detail-price"
+# 若商品存在选择型规格组，点选第一个可选值（缺货组合由 App 依据 API 返回的 sku.available 禁用）
+- runFlow:
+    when:
+      visible:
+        id: "product-option-.*"
+    commands:
+      - tapOn:
+          id: "product-option-.*"
+          index: 0
+- tapOn:
+    id: "product-qty-inc"
+- scrollUntilVisible:
+    element:
+      id: "product-add-to-cart-button"
+    direction: DOWN
+- tapOn:
+    id: "product-add-to-cart-button"
+- tapOn:
+    id: "product-go-cart-button"
+- assertVisible:
+    id: "cart-screen"
+- assertVisible:
+    id: "cart-totals"
+- scrollUntilVisible:
+    element:
+      id: "cart-checkout-button"
+    direction: DOWN
+- tapOn:
+    id: "cart-checkout-button"
+# 结算：选择默认地址 → 获取报价 → 选择第一个配送方式 → 提交订单
+- assertVisible:
+    id: "checkout-screen"
+- tapOn:
+    id: "checkout-address-.*"
+    index: 0
+- tapOn:
+    id: "checkout-quote-button"
+- extendedWaitUntil:
+    visible:
+      id: "checkout-shipping-.*"
+    timeout: 15000
+- tapOn:
+    id: "checkout-shipping-.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "checkout-quote-card"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "checkout-submit-button"
+    direction: DOWN
+- tapOn:
+    id: "checkout-submit-button"
+# 下单成功自动进入支付页（PaymentScreen）
+- extendedWaitUntil:
+    visible:
+      id: "payment-screen"
+    timeout: 20000
+- assertVisible:
+    id: "payment-order-number"
+- assertVisible:
+    id: "payment-amount"
+# 沙箱支付：调起 SandboxPaymentAdapter 后轮询 GET /api/v1/payments/{paymentId}，最终以服务端状态为准
+- tapOn:
+    id: "payment-pay-button"
+- extendedWaitUntil:
+    visible: "支付成功"
+    timeout: 30000
+- assertVisible:
+    id: "payment-status-text"
+- tapOn:
+    id: "payment-view-order-button"
+- assertVisible:
+    id: "order-detail-screen"
+- assertVisible:
+    id: "order-detail-number"

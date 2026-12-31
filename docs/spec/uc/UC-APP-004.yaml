@@ -1,0 +1,83 @@
+id: UC-APP-004
+title: "支付流程：可插拔平台支付适配（默认沙箱）+ 创建支付意图幂等重试 + 服务端轮询确认终态（成功/失败/过期/取消/超时），状态一律以 NiceShoply 返回为准"
+requirement:
+  - REQ-APP-007
+system: niceshoply-app
+priority: P0
+preconditions:
+  - "会员已登录并拥有待支付订单；支付适配器注册表提供 sandbox 与可插拔的外部重定向适配器（真实支付 SDK 未接入）"
+  - "POST /api/v1/orders/{orderId}/payments 返回 created/pending/succeeded/failed/expired 的 Payment；GET /api/v1/payments/{paymentId} 返回服务端最新状态"
+given:
+  - "创建支付单返回 pending 或直接终态；平台适配器可能返回 completed、cancelled、failed 或 redirect"
+  - "轮询期间服务端可能返回 pending、终态、网络错误或不可重试错误，也可能达到最大轮询次数或截止时间"
+when:
+  - "用户点击支付：App 创建支付意图 → 调起平台适配器（沙箱或外部 redirect_url）→ 轮询 GET /api/v1/payments/{paymentId} 至终态"
+  - "创建支付失败后重试、重复点击、切换订单、离线支付、非待支付订单支付或刷新支付结果（refreshPayment）"
+then:
+  - "创建支付意图请求体为 {provider, return_url?} 并携带同一订单重试复用的 Idempotency-Key；创建成功后清除键，新支付/新订单轮换新键"
+  - "最终状态以服务端支付单为准：适配器 completed/cancelled 后仍以轮询到的 succeeded/failed/expired 为准；成功后刷新订单"
+  - "failed 带 failure_reason 或默认提示；expired 提示重新发起；cancelled 核对一次服务端状态后进入 cancelled；轮询超时进入 timeout 且不宣称成功"
+  - "离线、非待支付订单、未知 provider、适配器调起异常、重定向缺少跳转能力或打开失败均返回明确中文错误且不误创建支付单"
+  - "进行中重复调用复用同一 Promise；已成功订单重复支付直接返回成功且不重复创建支付单；refreshPayment 只查询服务端并在成功时刷新订单"
+tests:
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "SandboxPaymentAdapter 默认返回 completed 并在支付单已失败或过期时返回失败"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "SandboxPaymentAdapter 支持 cancel 与 fail 结果模拟"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "ExternalRedirectPaymentAdapter 与注册表解析 provider 并对未知 provider 抛错"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 创建支付意图 POST /api/v1/orders/{orderId}/payments 并轮询至 succeeded"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 创建支付失败后同一订单重试复用幂等键且切换订单使用新键"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 最终状态以服务端支付单为准（适配器 completed 但服务端 failed）"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 适配器返回 cancelled 时核对一次服务端状态并进入 cancelled"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 适配器 cancelled 但服务端已 succeeded 时按服务端成功处理"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 轮询达到最大次数或截止时间时进入 timeout 且不宣称支付成功"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 轮询遇到可重试网络错误继续轮询并在不可重试错误时终止"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 离线时禁止支付且不发起任何请求"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 对非待支付订单拒绝支付并给出提示"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 进行中重复点击复用同一 Promise 且成功后重复支付直接返回成功"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 未知 provider 在创建支付单前即报错且不发请求"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 重定向支付打开 redirect_url 后轮询并携带 return_url"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 重定向缺少跳转适配或打开失败时返回错误"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 创建支付单已返回终态时直接结束且不再调起适配器"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "pay 适配器调起抛错时返回错误提示"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "refreshPayment 仅查询服务端支付单并在成功时刷新订单"
+    type: unit
+  - path: niceshoply-app/tests/payments.test.ts
+    name: "createPaymentController 通过适配器数组自动注册并支持 reset 后使用新幂等键"
+    type: unit
+status: passing

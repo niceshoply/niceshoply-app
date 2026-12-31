@@ -1,0 +1,104 @@
+id: UC-APP-001
+title: "独立 App OIDC（授权码 + PKCE）登录、注册、登出与会话刷新：授权 URL 生成、回调校验、令牌交换、401 自动刷新重试、会话失效清理"
+requirement:
+  - REQ-APP-002
+system: niceshoply-app
+priority: P0
+preconditions:
+  - "应用已通过 validateAppConfig 注入 apiBaseUrl、oidcClientId、oidcRedirectUri、oidcScope 与 OIDC 路径配置"
+  - "会话与 PKCE pending 只存入 SecureStorage（单测使用 MemorySecureStorage），网络由 mock fetch 模拟且不访问真实网络"
+given:
+  - "用户发起 OIDC 登录或使用邮箱密码登录/注册；OAuth 回调可能携带错误、重复参数、缺失 code 或过期/不匹配的 state"
+  - "会话可能被服务端以 401 拒绝（令牌过期或刷新失败），或用户主动登出"
+when:
+  - "App 生成 code_verifier/code_challenge/state 并打开系统授权页，收到回调后调用 redeemAuthorizationCode 与 /oauth2/token 兑换令牌"
+  - "API 返回 401 且存在可刷新令牌时自动刷新并重放原请求一次；刷新失败或无刷新令牌时清理会话并通知重新登录"
+  - "用户点击退出登录，App 调用 /api/v1/auth/logout 与 /oauth2/revoke 并清理本地会话与 pending 状态"
+then:
+  - "授权 URL 携带 response_type=code、client_id、redirect_uri、scope、state、code_challenge 与 S256；pending 只写安全存储"
+  - "state 不匹配、重复/重放回调（无 pending）、缺失 code、授权过期、provider 错误、redirect 不匹配均被拒绝且不交换令牌"
+  - "token 交换成功后保存会话（access/refresh/expiresAt/customer），到期前 skew 内主动刷新并轮换令牌，并发刷新只发起一次"
+  - "登出后本地会话清空，/api/v1/auth/logout 与 /oauth2/revoke 按契约请求，日志中不出现明文令牌"
+tests:
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "generateCodeVerifier 生成 43 位以上合法的 PKCE verifier 且每次不同"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "buildAuthorizeUrl 包含 response_type=code、client_id、redirect_uri、scope、state 与 S256 code_challenge"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "loginWithOidc 保存 pending 到安全存储并通过系统授权页打开 authorize URL"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "loginWithOidc 回调成功后用 code 与 code_verifier 换取令牌并保存会话"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝 state 不匹配的回调"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝缺少 code 的回调"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝重复回调（pending 已被消费）"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝过期的 pending 授权"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝授权服务器返回的 error 回调并透传 error 描述"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝重复的 code 或 state 参数（参数污染）"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "redeemAuthorizationCode 拒绝 redirect_uri 不一致的回调"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "completeOidcAuthorization 在 state 不匹配时保留 pending 以便用户重试真实回调"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "loginWithOidc 换取令牌失败时返回错误且不保存会话"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "会话持久化只写入 secureStorage 并可 restore 恢复"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "ensureFreshAccessToken 在令牌临近过期时使用 refresh_token 轮换并持久化新令牌"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "refresh 失败时清除会话并通知 onSessionExpired"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "并发 refresh 共享同一次令牌轮换请求"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "登出调用 /api/v1/auth/logout 与 /oauth2/revoke 并清除本地会话（服务端失败不影响清理）"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "loginWithPassword 调用 POST /api/v1/auth/login 并保存会话"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "register 调用 POST /api/v1/auth/register 并保存会话"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "AppClient 在请求返回 401 时自动刷新令牌并重试原请求一次"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "AppClient 在 401 且刷新失败时清除会话并通知重新登录"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "AppClient 对无需鉴权的查询接口 401 不触发刷新也不清除会话"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "authFlowReducer 驱动 idle→authorizing→exchanging→authenticated 状态流转"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "authFlowReducer 在失败时进入 error 并保留失败原因，重置后回到 idle"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "createAuthController 在 OIDC 登录成功后进入 authenticated 状态"
+    type: unit
+  - path: niceshoply-app/tests/auth-pkce.test.ts
+    name: "toLogSafeSession 不包含 access_token 或 refresh_token"
+    type: unit
+status: passing

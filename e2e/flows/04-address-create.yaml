@@ -1,0 +1,89 @@
+# 主流程 4：登录 → 我的 → 收货地址 → 新增地址（城市/国家代码必填校验 + 保存返回地址簿）
+#
+# 运行环境（本仓库开发机无模拟器/真机，未在本机执行；需 Maestro CLI + 已构建的原生壳工程）：
+#   maestro test e2e/flows/04-address-create.yaml \
+#     -e APP_ID=com.niceshoply.app -e APP_TEST_EMAIL=... -e APP_TEST_PASSWORD=... \
+#     -e ADDRESS_RECIPIENT="E2E Tester" -e ADDRESS_PHONE="13800001111" \
+#     -e ADDRESS_LINE1="100 Main Street" -e ADDRESS_CITY="Austin" -e ADDRESS_COUNTRY="US"
+#
+# 说明：输入使用 ASCII 字符以规避模拟器输入法问题；国家代码默认 US（2 位 ISO 3166-1 alpha-2）。
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "home-screen"
+# 登录
+- tapOn:
+    id: "home-account-button"
+- assertVisible:
+    id: "login-screen"
+- tapOn:
+    id: "login-email-input"
+- inputText: ${APP_TEST_EMAIL}
+- tapOn:
+    id: "login-password-input"
+- inputText: ${APP_TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit-button"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000
+# 首页 → 我的（个人资料）→ 收货地址
+- tapOn:
+    id: "home-account-button"
+- assertVisible:
+    id: "profile-screen"
+- scrollUntilVisible:
+    element:
+      id: "profile-addresses-button"
+    direction: DOWN
+- tapOn:
+    id: "profile-addresses-button"
+- assertVisible:
+    id: "addresses-screen"
+# 新增地址表单
+- tapOn:
+    id: "address-add-button"
+- assertVisible:
+    id: "address-form-screen"
+- tapOn:
+    id: "address-recipient-input"
+- inputText: ${ADDRESS_RECIPIENT}
+- tapOn:
+    id: "address-phone-input"
+- inputText: ${ADDRESS_PHONE}
+- tapOn:
+    id: "address-line1-input"
+- inputText: ${ADDRESS_LINE1}
+- tapOn:
+    id: "address-city-input"
+- inputText: ${ADDRESS_CITY}
+- tapOn:
+    id: "address-country-input"
+- eraseText
+- inputText: ${ADDRESS_COUNTRY}
+- hideKeyboard
+# 可选：设为默认地址
+- scrollUntilVisible:
+    element:
+      id: "address-default-toggle"
+    direction: DOWN
+- tapOn:
+    id: "address-default-toggle"
+- scrollUntilVisible:
+    element:
+      id: "address-save-button"
+    direction: DOWN
+- tapOn:
+    id: "address-save-button"
+# 保存成功后返回地址簿，新增地址卡片可见
+- extendedWaitUntil:
+    visible:
+      id: "addresses-screen"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${ADDRESS_RECIPIENT}"
+    timeout: 15000

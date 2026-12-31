@@ -1,0 +1,122 @@
+id: UC-APP-002
+title: "首页与商品浏览、搜索筛选、SKU/选项选择与购物车：游标分页去重、属性筛选参数映射、组合可用性只读 API、加购/改数量/删除/登录合并、金额仅格式化不重算"
+requirement:
+  - REQ-APP-003
+  - REQ-APP-004
+  - REQ-APP-005
+system: niceshoply-app
+priority: P0
+preconditions:
+  - "游客或会员进入首页、搜索页、商品列表/详情页与购物车；API 返回 ProductSummary/Product、SKU 可用性、Cart 与最小货币单位整数金额"
+  - "游客购物车通过游客令牌（X-Cart-Token）标识；登录后可能存在待合并的游客车"
+given:
+  - "商品有多规格 SKU 与自由文本选项，且部分组合由 API 标记为不可用；购物车可能含失效商品或价格变化商品"
+  - "分页接口可能返回空列表、网络错误、5xx 或乱序过期响应"
+when:
+  - "用户按分类/排序/价格区间/属性筛选浏览或搜索商品、点击加载更多、在详情页选择规格并加入购物车"
+  - "用户修改数量（含 0 触发删除）、删除行、登录后触发 afterLogin 合并游客购物车"
+then:
+  - "GET /api/v1/catalog/products 与 /api/v1/catalog/search 的 query 参数与契约一致（attributes 重复参数），next_cursor 驱动 loadMore 并按 id 去重追加"
+  - "分页控制器区分首次加载、加载更多、空态、错误态、加载更多错误（保留已有列表）并丢弃过期响应"
+  - "SKU 组合可用性只基于 API 返回的 sku.available/option_values 判断；缺货组合不可选；加购只提交 sku_id、quantity（1~999）与自由文本选项"
+  - "金额一律直接展示 API 返回的 subtotal/discount_total/tax_total/shipping_total/grand_total 与 SKU 价格，不在客户端重算"
+  - "游客加购携带已保存的 X-Cart-Token 并保存返回的 cart_token；登录后加购只带 Bearer；afterLogin 以 guest_cart_token 调用 /api/v1/cart/merge 且只合并一次并清除令牌"
+  - "失效商品被单独识别并阻止进入结算；购物车为空或含失效商品时给出明确中文阻止原因"
+tests:
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "listProducts 请求 GET /api/v1/catalog/products 并传递分页与筛选参数"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "buildProductListQuery 映射分类、排序、价格区间与属性筛选参数"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "buildProductListQuery 拒绝最高价低于最低价与非整数价格"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "buildSearchQuery 映射关键词、价格区间、属性筛选与 relevance 排序"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "buildSearchQuery 拒绝空关键词与非法属性筛选语法"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "searchProducts 请求 GET /api/v1/catalog/search 并编码 attributes 重复参数"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "mergeUniquePage 按 id 去重追加并保持顺序"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 首次加载替换列表并记录 next_cursor"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 加载更多按 id 去重追加并保持顺序"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 在 next_cursor 为空或加载中时忽略重复加载更多"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 空态返回 ready 且 items 为空"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 首次加载失败进入 error 并保留中文错误消息"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 加载更多失败保留已有列表并记录 loadMoreError"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "PagedListController 忽略过期的首次加载响应（竞态保护）"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "getProduct 按编码后的 productId 请求详情并映射 404 为用户提示"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "findMatchingSku 根据已选选项值匹配唯一 SKU"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "getAvailableValueIds 仅根据 API 返回的 SKU 可用性判断组合是否可选"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "initialSelectionForProduct 在只有一个 SKU 时自动选中其选项值"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "toAddCartItemRequest 校验数量并只提交自由文本选项"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "formatMoney 按币种最小单位格式化金额且不重算价格"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "formatMoney 拒绝非整数金额与非法币种"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "cartReducer 处理加载、加购成功与错误状态"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "splitCartItems 区分有效商品、失效商品与价格变化商品"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "addCartItem 作为游客时发送 X-Cart-Token 并保存返回的 cart_token"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "addCartItem 登录后不发送 X-Cart-Token 且携带 Bearer 令牌"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "updateQuantity 提交 PATCH /api/v1/cart/items/{itemId} 且数量为 0 时改为删除"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "updateQuantity 拒绝非整数或超出 1~999 的数量"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "removeItem 发送 DELETE /api/v1/cart/items/{itemId} 并返回重新计价的购物车"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "登录后 afterLogin 使用游客令牌调用 /api/v1/cart/merge 并清除游客令牌"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "afterLogin 在没有游客令牌时不调用合并接口且重复调用不会重复合并"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "cartCheckoutBlockReason 在购物车为空或含失效商品时给出阻止原因"
+    type: unit
+  - path: niceshoply-app/tests/catalog-cart.test.ts
+    name: "cartPriceBreakdown 直接展示 API 返回的小计、优惠、税费、运费与合计"
+    type: unit
+status: passing

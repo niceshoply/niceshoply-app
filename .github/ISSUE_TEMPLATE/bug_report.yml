@@ -1,0 +1,77 @@
+name: 缺陷报告（Bug Report）
+description: 报告 niceshoply-app（客户端 App）的缺陷；当前仓库为骨架仓库
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认：
+        - 这是可复现的功能缺陷，**不是安全漏洞**；安全漏洞请按 [SECURITY.md](https://github.com/OWNER/niceshoply-app/blob/main/SECURITY.md) 私密报告（禁止公开提交安全 Issue）。
+        - 已搜索现有 Issue，确认没有重复。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 受影响范围
+      options:
+        - App 客户端功能（M3 实现落地后）
+        - 登录 / OIDC / 令牌
+        - 构建 / 打包 / 发布配置
+        - 文档 / 治理文件 / 仓库结构
+        - 其他 / 不确定
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / commit
+      description: 例如 0.1.0，或 commit SHA（见 VERSION / CHANGELOG）
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 设备/系统版本（iOS / Android）、App 版本、构建方式、是否连接自托管商城等
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 如有报错日志/截图请贴出（请先脱敏，勿包含密钥、Token、手机号、邮箱、地址等个人敏感信息）
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图 / 补充信息
+      description: 可留空；请确认已脱敏
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已确认这不是安全漏洞，且内容已脱敏（不含密钥/个人敏感信息）
+          required: true
+        - label: 我已搜索现有 Issue，确认没有重复
+          required: true

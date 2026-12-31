@@ -1,0 +1,7 @@
+{
+  "name": "NiceShoplyApp",
+  "displayName": "NiceShoply",
+  "version": "0.1.0",
+  "scheme": "niceshoplyapp",
+  "deepLinkHost": "shop.niceshoply.example"
+}

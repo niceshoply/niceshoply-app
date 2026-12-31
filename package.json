@@ -1,0 +1,26 @@
+{
+  "name": "niceshoply-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NiceShoply client App (React Native + TypeScript): OIDC login, catalog, cart, checkout, payment, orders",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "react-native start",
+    "android": "react-native run-android",
+    "ios": "react-native run-ios",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@niceshoply/sdk-ts": "file:../niceshoply-shared/packages/sdk-ts",
+    "react": "^19.3.1",
+    "react-native": "^0.89.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

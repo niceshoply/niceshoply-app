@@ -1,3 +1,481 @@
-# UC ↔ 测试追踪表（niceshoply-app；路径为工作区相对路径，由 make traceability 校验）
+# UC ↔ 测试追踪表（niceshoply-app；路径为工作区相对路径，由共享仓库 spec-gate 校验）
 version: 1
-entries: []
+entries:
+  - uc: UC-APP-001
+    requirement:
+      - REQ-APP-002
+    tests:
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "generateCodeVerifier 生成 43 位以上合法的 PKCE verifier 且每次不同"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "buildAuthorizeUrl 包含 response_type=code、client_id、redirect_uri、scope、state 与 S256 code_challenge"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "loginWithOidc 保存 pending 到安全存储并通过系统授权页打开 authorize URL"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "loginWithOidc 回调成功后用 code 与 code_verifier 换取令牌并保存会话"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝 state 不匹配的回调"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝缺少 code 的回调"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝重复回调（pending 已被消费）"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝过期的 pending 授权"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝授权服务器返回的 error 回调并透传 error 描述"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝重复的 code 或 state 参数（参数污染）"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "redeemAuthorizationCode 拒绝 redirect_uri 不一致的回调"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "completeOidcAuthorization 在 state 不匹配时保留 pending 以便用户重试真实回调"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "loginWithOidc 换取令牌失败时返回错误且不保存会话"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "会话持久化只写入 secureStorage 并可 restore 恢复"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "ensureFreshAccessToken 在令牌临近过期时使用 refresh_token 轮换并持久化新令牌"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "refresh 失败时清除会话并通知 onSessionExpired"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "并发 refresh 共享同一次令牌轮换请求"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "登出调用 /api/v1/auth/logout 与 /oauth2/revoke 并清除本地会话（服务端失败不影响清理）"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "loginWithPassword 调用 POST /api/v1/auth/login 并保存会话"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "register 调用 POST /api/v1/auth/register 并保存会话"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "AppClient 在请求返回 401 时自动刷新令牌并重试原请求一次"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "AppClient 在 401 且刷新失败时清除会话并通知重新登录"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "AppClient 对无需鉴权的查询接口 401 不触发刷新也不清除会话"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "authFlowReducer 驱动 idle→authorizing→exchanging→authenticated 状态流转"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "authFlowReducer 在失败时进入 error 并保留失败原因，重置后回到 idle"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "createAuthController 在 OIDC 登录成功后进入 authenticated 状态"
+        type: unit
+      - path: niceshoply-app/tests/auth-pkce.test.ts
+        name: "toLogSafeSession 不包含 access_token 或 refresh_token"
+        type: unit
+    status: passing
+  - uc: UC-APP-002
+    requirement:
+      - REQ-APP-003
+      - REQ-APP-004
+      - REQ-APP-005
+    tests:
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "listProducts 请求 GET /api/v1/catalog/products 并传递分页与筛选参数"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "buildProductListQuery 映射分类、排序、价格区间与属性筛选参数"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "buildProductListQuery 拒绝最高价低于最低价与非整数价格"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "buildSearchQuery 映射关键词、价格区间、属性筛选与 relevance 排序"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "buildSearchQuery 拒绝空关键词与非法属性筛选语法"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "searchProducts 请求 GET /api/v1/catalog/search 并编码 attributes 重复参数"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "mergeUniquePage 按 id 去重追加并保持顺序"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 首次加载替换列表并记录 next_cursor"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 加载更多按 id 去重追加并保持顺序"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 在 next_cursor 为空或加载中时忽略重复加载更多"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 空态返回 ready 且 items 为空"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 首次加载失败进入 error 并保留中文错误消息"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 加载更多失败保留已有列表并记录 loadMoreError"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "PagedListController 忽略过期的首次加载响应（竞态保护）"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "getProduct 按编码后的 productId 请求详情并映射 404 为用户提示"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "findMatchingSku 根据已选选项值匹配唯一 SKU"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "getAvailableValueIds 仅根据 API 返回的 SKU 可用性判断组合是否可选"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "initialSelectionForProduct 在只有一个 SKU 时自动选中其选项值"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "toAddCartItemRequest 校验数量并只提交自由文本选项"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "formatMoney 按币种最小单位格式化金额且不重算价格"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "formatMoney 拒绝非整数金额与非法币种"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "cartReducer 处理加载、加购成功与错误状态"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "splitCartItems 区分有效商品、失效商品与价格变化商品"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "addCartItem 作为游客时发送 X-Cart-Token 并保存返回的 cart_token"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "addCartItem 登录后不发送 X-Cart-Token 且携带 Bearer 令牌"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "updateQuantity 提交 PATCH /api/v1/cart/items/{itemId} 且数量为 0 时改为删除"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "updateQuantity 拒绝非整数或超出 1~999 的数量"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "removeItem 发送 DELETE /api/v1/cart/items/{itemId} 并返回重新计价的购物车"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "登录后 afterLogin 使用游客令牌调用 /api/v1/cart/merge 并清除游客令牌"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "afterLogin 在没有游客令牌时不调用合并接口且重复调用不会重复合并"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "cartCheckoutBlockReason 在购物车为空或含失效商品时给出阻止原因"
+        type: unit
+      - path: niceshoply-app/tests/catalog-cart.test.ts
+        name: "cartPriceBreakdown 直接展示 API 返回的小计、优惠、税费、运费与合计"
+        type: unit
+    status: passing
+  - uc: UC-APP-003
+    requirement:
+      - REQ-APP-006
+      - REQ-APP-008
+      - REQ-APP-009
+    tests:
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 报价请求 POST /api/v1/checkout/quote 并携带地址、邮箱与配送方式"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 报价前校验地址与邮箱格式且不发请求"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 修改地址、邮箱或配送方式会清除旧报价并需要重新报价"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 提交订单发送 POST /api/v1/orders 与 Idempotency-Key 并记录成功订单"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 网络错误后重试提交复用同一个 Idempotency-Key"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 5xx 失败后重试复用幂等键且新的一次结算轮换新键"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 进行中并发提交只发出一次请求且成功后不再重复提交"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 离线时拦截报价与提交且不发起请求"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout PRICE_CHANGED 时清除报价并要求重新报价且轮换幂等键"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout STOCK_UNAVAILABLE 时保留报价并轮换幂等键"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout 未报价或缺少配送方式时拦截提交"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "checkout quoteAmountRows 展示 API 报价金额且价格变化时给出提示"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders listOrders 请求 GET /api/v1/orders 并透传状态筛选与分页游标"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders getOrder 请求 GET /api/v1/orders/{orderId} 并将 404 映射为用户提示"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders cancelOrder 发送取消原因与幂等键并返回取消后的订单"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders confirmOrder 发送 POST /api/v1/orders/{orderId}/confirm 并返回已完成订单"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders lookupOrders 使用订单号与邮箱查询且不携带 Authorization 头"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orders lookupOrders 校验订单号与邮箱格式且无效时抛错不发请求"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "orderStatus 状态标签与可取消、可确认收货、可支付判断"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "ordersPageFetcher 按 next_cursor 分页并去重追加订单"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses listAddresses 与 createAddress 请求地址簿并更新状态"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses updateAddress 与 setDefault 以完整 AddressInput 提交 PATCH"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses deleteAddress 发送 DELETE 并从状态移除地址"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses validateAddressInput 校验必填字段、国家代码与手机号并规范化空白"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses addressReducer 维护唯一默认地址且 pickDefaultAddress 优先默认地址"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "addresses 表单校验失败时 createAddress 抛错且不发请求"
+        type: unit
+      - path: niceshoply-app/tests/checkout-orders.test.ts
+        name: "account getProfile 与 updateProfile 请求 /api/v1/customers/me 并校验字段"
+        type: unit
+    status: passing
+  - uc: UC-APP-004
+    requirement:
+      - REQ-APP-007
+    tests:
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "SandboxPaymentAdapter 默认返回 completed 并在支付单已失败或过期时返回失败"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "SandboxPaymentAdapter 支持 cancel 与 fail 结果模拟"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "ExternalRedirectPaymentAdapter 与注册表解析 provider 并对未知 provider 抛错"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 创建支付意图 POST /api/v1/orders/{orderId}/payments 并轮询至 succeeded"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 创建支付失败后同一订单重试复用幂等键且切换订单使用新键"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 最终状态以服务端支付单为准（适配器 completed 但服务端 failed）"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 适配器返回 cancelled 时核对一次服务端状态并进入 cancelled"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 适配器 cancelled 但服务端已 succeeded 时按服务端成功处理"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 轮询达到最大次数或截止时间时进入 timeout 且不宣称支付成功"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 轮询遇到可重试网络错误继续轮询并在不可重试错误时终止"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 离线时禁止支付且不发起任何请求"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 对非待支付订单拒绝支付并给出提示"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 进行中重复点击复用同一 Promise 且成功后重复支付直接返回成功"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 未知 provider 在创建支付单前即报错且不发请求"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 重定向支付打开 redirect_url 后轮询并携带 return_url"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 重定向缺少跳转适配或打开失败时返回错误"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 创建支付单已返回终态时直接结束且不再调起适配器"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "pay 适配器调起抛错时返回错误提示"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "refreshPayment 仅查询服务端支付单并在成功时刷新订单"
+        type: unit
+      - path: niceshoply-app/tests/payments.test.ts
+        name: "createPaymentController 通过适配器数组自动注册并支持 reset 后使用新幂等键"
+        type: unit
+    status: passing
+  - uc: UC-APP-005
+    requirement:
+      - REQ-APP-010
+      - REQ-APP-011
+      - REQ-APP-012
+    tests:
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "OfflineCache 写入可缓存数据并带 TTL 与 source=cache 读取"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "OfflineCache 过期条目返回 null 并清理存储"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "OfflineCache 拒绝交易类类型与含敏感字段的数据"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "loadWithCache 在线成功写缓存并在网络失败时回退到缓存"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "loadWithCache 离线时只读缓存且未命中时抛出 OfflineBlockedError 不请求网络"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "assertOnlineForTransaction 离线时抛出 OfflineBlockedError 并带上操作名称"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "bindRefreshOnReconnect 仅在离线恢复在线时触发刷新"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "withRetry 对网络错误、429 与 5xx 按指数退避重试且不超过最大次数"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "computeBackoffDelay 按指数增长并受上限与抖动约束"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "normalizeError 映射契约错误码、网络错误、超时与取消"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "AppClient 读请求对网络错误与 5xx 自动重试且 4xx 不重试"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "AppClient 写请求重试复用同一个显式 Idempotency-Key 且 4xx 不重试"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "parseDeepLink 解析自定义 scheme 路由"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "parseDeepLink 仅接受受信任域名的 https 通用链接"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "parseDeepLink 安全拒绝未知、非法与不安全 URL"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "deepLinkRouter 处理冷启动与运行期深链并忽略非法 URL"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "notificationDataToRoute 与 pushService 将通知点击路由为深链"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "registerPushTokenBestEffort 成功注册并携带平台信息"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "registerPushTokenBestEffort 权限拒绝或 token 不可用时返回失败不抛异常"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "registerPushTokenBestEffort 注册接口失败时返回 register_failed 且不抛出"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "settings validateSettingsPreferences 校验语言与币种偏好"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "compliance getLegalLinks 与 openLegalPage 仅允许 https 并默认占位不发起请求"
+        type: unit
+      - path: niceshoply-app/tests/offline-deeplink.test.ts
+        name: "redactHeaders 与 redactForLog 对令牌等敏感字段脱敏"
+        type: unit
+    status: passing
+  - uc: UC-APP-006
+    requirement:
+      - REQ-APP-001
+      - REQ-APP-012
+    tests:
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 接受生产环境 https 配置并推导 OIDC 与法律页面地址"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 合并自定义路径、超时、语言与币种的覆盖配置"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 缺少必填字段时列出错误清单"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 生产与预发强制 https 且开发环境 http 仅允许回环地址"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 拒绝非法 APP_ENV 与非法 apiBaseUrl 形式"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 拒绝客户端配置中的密钥类字段且不回显字段值"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 校验 OIDC scope 必须包含 openid 且 redirectUri 协议安全"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateAppConfig 校验超时、语言、币种、深链主机与路径配置"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "readConfigFromEnv 读取环境变量映射为配置输入"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "createAppConfig 校验失败时抛出 AppConfigError 且错误列表不含敏感值"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "sanitizeRemoteConfig 仅接受白名单字段并忽略未知字段"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "sanitizeRemoteConfig 整体拒绝安全敏感字段且不覆盖 API/OIDC 配置"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "sanitizeRemoteConfig 拒绝类型或取值非法的白名单字段"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "secureStorage 仅接受带品牌标记的安全存储用于会话与 PKCE"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "SessionManager 将令牌与 PKCE 待完成状态只写入 secureStorage 并在登出后清理"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateRegistration 与 validatePassword 与 validateEmail 校验注册与登录表单"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "validateQuantity 与 validatePhone 与辅助校验函数返回预期结果"
+        type: unit
+      - path: niceshoply-app/tests/config.test.ts
+        name: "format 工具脱敏邮箱手机号并格式化日期与选项摘要"
+        type: unit
+    status: passing

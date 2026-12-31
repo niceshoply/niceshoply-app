@@ -1,0 +1,74 @@
+# 主流程 2：搜索 → 商品详情 → 加购（游客无需登录，依赖游客购物车 X-Cart-Token）
+#
+# 运行环境（本仓库开发机无模拟器/真机，未在本机执行；需 Maestro CLI + 已构建的原生壳工程）：
+#   maestro test e2e/flows/02-search-product-add-to-cart.yaml \
+#     -e APP_ID=com.niceshoply.app -e APP_SEARCH_KEYWORD=tee
+#
+# 说明：搜索关键词使用 ASCII 以避免模拟器输入法对中文的影响；筛选（价格区间/属性/排序）在
+# search-screen 上通过 search-min-price-input / search-max-price-input / search-attributes-input / search-sort-{sort} 操作。
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "home-screen"
+# 首页搜索框输入关键词并进入搜索页
+- tapOn:
+    id: "home-search-input"
+- inputText: ${APP_SEARCH_KEYWORD}
+- hideKeyboard
+- tapOn:
+    id: "home-search-button"
+- assertVisible:
+    id: "search-screen"
+# 可选筛选：打开排序并按价格升序（search-sort-price_asc）
+- runFlow:
+    when:
+      visible:
+        id: "search-sort-price_asc"
+    commands:
+      - tapOn:
+          id: "search-sort-price_asc"
+- scrollUntilVisible:
+    element:
+      id: "search-submit-button"
+    direction: DOWN
+- tapOn:
+    id: "search-submit-button"
+# 搜索结果：若存在结果则打开第一个商品；空态时可断言可见“暂无商品/没有找到相关商品”提示文本
+- extendedWaitUntil:
+    visible:
+      id: "search-product-.*"
+    timeout: 15000
+- tapOn:
+    id: "search-product-.*"
+    index: 0
+- assertVisible:
+    id: "product-detail-screen"
+- assertVisible:
+    id: "product-detail-name"
+- runFlow:
+    when:
+      visible:
+        id: "product-option-.*"
+    commands:
+      - tapOn:
+          id: "product-option-.*"
+          index: 0
+- scrollUntilVisible:
+    element:
+      id: "product-add-to-cart-button"
+    direction: DOWN
+- tapOn:
+    id: "product-add-to-cart-button"
+# 加购成功后进入购物车，断言出现购物车行与合计
+- tapOn:
+    id: "product-go-cart-button"
+- assertVisible:
+    id: "cart-screen"
+- extendedWaitUntil:
+    visible:
+      id: "cart-totals"
+    timeout: 10000
+- assertVisible:
+    id: "cart-item-.*"

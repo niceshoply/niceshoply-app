@@ -1,0 +1,107 @@
+# 主流程 3：订单中心 → 取消待支付订单 / 确认收货已发货订单（取消原因可选，动作后断言提示）
+#
+# 运行环境（本仓库开发机无模拟器/真机，未在本机执行；需 Maestro CLI + 已构建的原生壳工程）：
+#   maestro test e2e/flows/03-order-cancel-and-confirm.yaml \
+#     -e APP_ID=com.niceshoply.app -e APP_TEST_EMAIL=... -e APP_TEST_PASSWORD=...
+#
+# 前置测试数据（同一测试账号下）：
+# - 至少 1 个 pending_payment（待支付）订单用于取消流程；
+# - 至少 1 个 fulfilled（已发货，fulfillment_status=fulfilled 且未完成）订单用于确认收货流程。
+#   （缺少对应状态订单时，对应的条件分支自动跳过。）
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "home-screen"
+# 登录
+- tapOn:
+    id: "home-account-button"
+- assertVisible:
+    id: "login-screen"
+- tapOn:
+    id: "login-email-input"
+- inputText: ${APP_TEST_EMAIL}
+- tapOn:
+    id: "login-password-input"
+- inputText: ${APP_TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-submit-button"
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 15000
+# 进入订单中心
+- tapOn:
+    id: "home-orders-button"
+- assertVisible:
+    id: "orders-screen"
+# --- 取消待支付订单 ---
+- tapOn:
+    id: "orders-filter-pending_payment"
+- extendedWaitUntil:
+    visible:
+      id: "order-card-.*"
+    timeout: 15000
+- tapOn:
+    id: "order-card-.*"
+    index: 0
+- assertVisible:
+    id: "order-detail-screen"
+- assertVisible:
+    id: "order-detail-number"
+- runFlow:
+    when:
+      visible:
+        id: "order-cancel-button"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "order-cancel-reason-input"
+          direction: DOWN
+      - tapOn:
+          id: "order-cancel-reason-input"
+      - inputText: "e2e cancel test"
+      - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            id: "order-cancel-button"
+          direction: DOWN
+      - tapOn:
+          id: "order-cancel-button"
+      - extendedWaitUntil:
+          visible: "订单已取消"
+          timeout: 15000
+      - assertVisible: "已取消"
+# 返回订单列表
+- tapOn:
+    id: "nav-back-button"
+- assertVisible:
+    id: "orders-screen"
+# --- 确认收货已发货订单 ---
+- tapOn:
+    id: "orders-filter-fulfilled"
+- extendedWaitUntil:
+    visible:
+      id: "order-card-.*"
+    timeout: 15000
+- tapOn:
+    id: "order-card-.*"
+    index: 0
+- assertVisible:
+    id: "order-detail-screen"
+- runFlow:
+    when:
+      visible:
+        id: "order-confirm-button"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "order-confirm-button"
+          direction: DOWN
+      - tapOn:
+          id: "order-confirm-button"
+      - extendedWaitUntil:
+          visible: "已确认收货"
+          timeout: 15000

@@ -1,0 +1,78 @@
+id: UC-APP-006
+title: "启动与环境配置校验及安全存储约束：APP_ENV 环境分离、生产/预发强制 https、缺失字段与密钥类字段拒绝（不回显值）、远程配置白名单清洗、会话令牌仅存 secureStorage"
+requirement:
+  - REQ-APP-001
+  - REQ-APP-012
+system: niceshoply-app
+priority: P0
+preconditions:
+  - "构建期通过环境变量（readConfigFromEnv）或注入对象提供 APP_ENV、apiBaseUrl、oidcClientId、oidcRedirectUri、oidcScope、deepLinkHost、超时/语言/币种/法律链接等配置"
+  - "远程配置为不可信 JSON；会话令牌与 PKCE pending 落盘时只允许使用带 isSecureStorage 品牌标记的安全存储"
+given:
+  - "配置对象可能缺少必填字段、使用非法 APP_ENV、在非开发环境使用 http、携带凭据/查询串/片段或包含密钥类字段"
+  - "远程配置可能包含白名单展示字段、未知字段、敏感键或非法取值；表单输入可能合法或非法"
+when:
+  - "App 启动时调用 validateAppConfig / createAppConfig 校验配置，或对远程配置调用 sanitizeRemoteConfig"
+  - "SessionManager 初始化、OIDC 授权、登录落盘与登出清理；表单提交注册/登录/地址/数量/手机号等输入进行本地校验与展示格式化"
+then:
+  - "缺少必填字段、APP_ENV 非法、生产/预发使用 http、开发环境 http 非回环地址、apiBaseUrl 携带凭据/查询串/片段、oidcScope 缺少 openid、redirectUri 使用 javascript/data/http（非开发回环）、路径/超时/语言/币种/深链主机/法律链接非法均返回明确错误清单"
+  - "配置中出现 secret/password/privateKey/apiKey 等密钥类字段时拒绝且错误信息只含字段名不含字段值；createAppConfig 失败抛出 AppConfigError"
+  - "远程配置仅接受白名单展示字段，出现 apiBaseUrl/oidc*/env/deepLinkHost 等敏感键或非法取值时整体拒绝且不覆盖 API/OIDC 配置"
+  - "SessionManager 拒绝普通 KeyValueStorage，令牌与 PKCE pending 只写入 secureStorage，登出后清理；日志脱敏不包含明文令牌"
+  - "注册/登录/资料/地址/数量/手机号校验返回中文错误，金额与日期等展示工具输出稳定"
+tests:
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 接受生产环境 https 配置并推导 OIDC 与法律页面地址"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 合并自定义路径、超时、语言与币种的覆盖配置"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 缺少必填字段时列出错误清单"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 生产与预发强制 https 且开发环境 http 仅允许回环地址"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 拒绝非法 APP_ENV 与非法 apiBaseUrl 形式"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 拒绝客户端配置中的密钥类字段且不回显字段值"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 校验 OIDC scope 必须包含 openid 且 redirectUri 协议安全"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateAppConfig 校验超时、语言、币种、深链主机与路径配置"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "readConfigFromEnv 读取环境变量映射为配置输入"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "createAppConfig 校验失败时抛出 AppConfigError 且错误列表不含敏感值"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "sanitizeRemoteConfig 仅接受白名单字段并忽略未知字段"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "sanitizeRemoteConfig 整体拒绝安全敏感字段且不覆盖 API/OIDC 配置"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "sanitizeRemoteConfig 拒绝类型或取值非法的白名单字段"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "secureStorage 仅接受带品牌标记的安全存储用于会话与 PKCE"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "SessionManager 将令牌与 PKCE 待完成状态只写入 secureStorage 并在登出后清理"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateRegistration 与 validatePassword 与 validateEmail 校验注册与登录表单"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "validateQuantity 与 validatePhone 与辅助校验函数返回预期结果"
+    type: unit
+  - path: niceshoply-app/tests/config.test.ts
+    name: "format 工具脱敏邮箱手机号并格式化日期与选项摘要"
+    type: unit
+status: passing
