@@ -15,15 +15,16 @@ import { OrderDetailScreen } from '../features/orders/screens/OrderDetailScreen'
 import { OrderLookupScreen } from '../features/orders/screens/OrderLookupScreen';
 import { OrdersScreen } from '../features/orders/screens/OrdersScreen';
 import { PaymentScreen } from '../features/payments/screens/PaymentScreen';
+import { resolveRemoteNotice } from '../features/remoteConfig/featureFlags';
 import { SearchScreen } from '../features/search/screens/SearchScreen';
 import { ProfileScreen } from '../features/account/screens/ProfileScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
-import { LoadingView } from '../shared/ui/Feedback';
+import { LoadingView, Notice } from '../shared/ui/Feedback';
 import { colors, spacing } from '../shared/ui/theme';
 import { deepLinkToNavigation } from '../platform/deepLink';
 import { readConfigFromEnv, validateAppConfig, type AppConfigInput } from '../platform/config';
 import { currentRoute, createInitialNavState, navigationReducer, routeFromDeepLink, routeKey, type Route } from './navigation';
-import { NavigationProvider, RuntimeProvider, useRuntime, type NavigationApi } from './providers';
+import { NavigationProvider, RuntimeProvider, useRemoteConfig, useRuntime, type NavigationApi } from './providers';
 import { createAppRuntime, type AppRuntime } from './runtime';
 
 export interface AppProps {
@@ -177,6 +178,9 @@ function AppShell() {
   const runtime = useRuntime();
   const [navState, dispatch] = useReducer(navigationReducer, createInitialNavState());
   const route = currentRoute(navState);
+  // 远程配置全局提示（maintenance / announcement；/api/v1/meta/flags 仅下发 flags，默认无提示）。
+  const remoteConfigState = useRemoteConfig();
+  const remoteNotice = resolveRemoteNotice(remoteConfigState.config);
 
   const navigation = useMemo<NavigationApi>(
     () => ({
@@ -220,7 +224,10 @@ function AppShell() {
           </Text>
           <View style={styles.backPlaceholder} />
         </View>
-        <View style={styles.content}>{renderRoute(route)}</View>
+        <View style={styles.content}>
+          {remoteNotice ? <Notice tone={remoteNotice.tone} text={remoteNotice.text} /> : null}
+          {renderRoute(route)}
+        </View>
       </SafeAreaView>
     </NavigationProvider>
   );

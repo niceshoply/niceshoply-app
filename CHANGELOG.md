@@ -1,6 +1,7 @@
 # Changelog — niceshoply-app
 
 ## [Unreleased]
+- 波次 5（2027-01-01）：D-APP-007 远程 flags 接线——`AppClient.getFlags()` 匿名 `GET /api/v1/meta/flags`，`sanitizeFlagsPayload` 仅提取已登记客户端可见 flag 的布尔 `enabled` 并复用白名单清洗，`createRemoteConfigService` 可订阅状态机（后台拉取不阻塞启动、失败静默回落默认）；`storefront.new_nav`/`catalog.search_v2`/`checkout.express` 在首页/搜索/结算页生效；新增 `tests/remote-config.test.ts`（UC-APP-007，15 例，共 7 文件 162 例）与 `docs/spec/uc/UC-APP-007.yaml`；D-APP-014：`vitest.config.ts` → `vitest.config.mts` 消除 Vite `configLoader` ESM 警告；更新 `app-mvp.md`、`app-architecture.md`、`traceability.yaml`。
 - 许可证确定为 Apache-2.0（P-001，2026-12-31），落盘 `LICENSE`。
 - 初始骨架（M3（TASK-M3-01） 启动实现）
 

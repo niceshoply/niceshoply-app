@@ -7,7 +7,7 @@ NiceShoply 独立客户端 App（React Native + TypeScript）。NiceShoply 7 个
 - 规划里程碑：M3（TASK-M3-01，W32）
 - 可见性/许可：开源（Apache-2.0，见 `LICENSE`）
 - 共享资产：契约、SDK、工具与规划文档位于同工作区共享仓库 `../niceshoply-shared`（`contracts/`、`packages/`、`docs/`）
-- 当前状态：**MVP 实现完成 + 单元测试全绿（147 例）**；未包含原生 Android/iOS 壳工程，未在真机/模拟器运行，Maestro E2E 流程未执行（见 `docs/ai/debt.md`）
+- 当前状态：**MVP 实现完成 + 单元测试全绿（162 例）**；未包含原生 Android/iOS 壳工程，未在真机/模拟器运行，Maestro E2E 流程未执行（见 `docs/ai/debt.md`）
 
 ## 快速开始
 
@@ -33,7 +33,7 @@ pnpm run test
 | 脚本 | 命令 | 说明 |
 |---|---|---|
 | `typecheck` | `tsc --noEmit -p tsconfig.json` | 严格 TypeScript 检查（`src/` + `tests/`） |
-| `test` | `vitest run` | 运行 `tests/**/*.test.ts`（6 个文件、147 个用例） |
+| `test` | `vitest run` | 运行 `tests/**/*.test.ts`（7 个文件、162 个用例） |
 | `test:watch` | `vitest` | 监听模式（本地开发） |
 | `start` / `android` / `ios` | `react-native start` / `run-android` / `run-ios` | 预留的原生开发脚本；本仓库尚无 `android/`、`ios/` 壳工程，未验证 |
 
@@ -41,7 +41,7 @@ pnpm run test
 
 ```text
 niceshoply-app/
-  package.json  tsconfig.json  vitest.config.ts  babel.config.js  metro.config.js  app.json  index.js  .npmrc
+  package.json  tsconfig.json  vitest.config.mts  babel.config.js  metro.config.js  app.json  index.js  .npmrc
   src/
     app/            App.tsx（启动配置校验/Provider/导航壳）、runtime.ts（组合根装配）、navigation.ts、providers.tsx、hooks.ts
     features/
@@ -61,7 +61,7 @@ niceshoply-app/
     shared/         金额格式化、校验、格式化、属性筛选、异步工具、基础 UI 组件与主题（无业务规则）
     platform/       适配层：config（环境配置校验）、remoteConfig（远程配置清洗）、storage、secureStorage、network、linking、deepLink、push、payment、http
     api/            SDK 封装：client.ts（AppClient）、session.ts（SessionManager）、oauthCallback.ts、errors.ts、retry.ts、idempotency.ts、redact.ts、types.ts
-  tests/            vitest 单元测试（6 个 `*.test.ts`，`// spec: UC-APP-NNN` 文件头）+ helpers/mockApi.ts
+  tests/            vitest 单元测试（7 个 `*.test.ts`，`// spec: UC-APP-NNN` 文件头）+ helpers/mockApi.ts
   e2e/flows/        Maestro 流程 YAML（4 条；需 Maestro + 模拟器/真机环境运行，本机未执行）
   docs/
     spec/features/app-mvp.md、docs/spec/domain/app-architecture.md、docs/spec/uc/UC-APP-001..006.yaml、docs/spec/traceability.yaml
@@ -115,8 +115,8 @@ niceshoply-app/
 
 ## 测试与 E2E
 
-- 单元测试：`tests/auth-pkce.test.ts`（UC-APP-001，27）、`tests/catalog-cart.test.ts`（UC-APP-002，32）、`tests/checkout-orders.test.ts`（UC-APP-003，27）、`tests/payments.test.ts`（UC-APP-004，20）、`tests/offline-deeplink.test.ts`（UC-APP-005，23）、`tests/config.test.ts`（UC-APP-006，18），共 147 例；全部通过。
-- 规格追踪：`docs/spec/uc/UC-APP-001..006.yaml` + `docs/spec/traceability.yaml`（由共享仓库 `spec-gate` 校验）。
+- 单元测试：`tests/auth-pkce.test.ts`（UC-APP-001，27）、`tests/catalog-cart.test.ts`（UC-APP-002，32）、`tests/checkout-orders.test.ts`（UC-APP-003，27）、`tests/payments.test.ts`（UC-APP-004，20）、`tests/offline-deeplink.test.ts`（UC-APP-005，23）、`tests/config.test.ts`（UC-APP-006，18）、`tests/remote-config.test.ts`（UC-APP-007，15），共 162 例；全部通过。启动时匿名拉取 `GET /api/v1/meta/flags`，失败/离线静默回落默认配置。
+- 规格追踪：`docs/spec/uc/UC-APP-001..007.yaml` + `docs/spec/traceability.yaml`（由共享仓库 `spec-gate` 校验）。
 - Maestro E2E：`e2e/flows/*.yaml`（4 条流程：登录→浏览→加购→结算→沙箱支付→订单详情；搜索→详情→加购；订单取消/确认；地址新增）。**本机无模拟器/真机，未执行**，需在具备 Maestro CLI 与原生壳工程的环境中运行，环境变量见各 yaml 文件头注释。
 - 共享仓库校验（工作区根）：`.\.agents\verify-spec.ps1`、`.\.agents\verify-arch.ps1`。
 

@@ -14,6 +14,7 @@ import { OfflineCache } from '../features/offline/cache';
 import { bindRefreshOnReconnect } from '../features/offline/offlineSync';
 import { createOrdersService, type OrdersService } from '../features/orders/ordersService';
 import { createPushService, type PushService } from '../features/push/pushService';
+import { createRemoteConfigService, type RemoteConfigService } from '../features/remoteConfig/remoteConfigService';
 import { createComplianceService, type ComplianceService } from '../features/settings/compliance';
 import type { AppConfig } from '../platform/config';
 import type { DeepLinkRoute } from '../platform/deepLink';
@@ -58,6 +59,8 @@ export function createDefaultPlatformBindings(overrides: Partial<PlatformBinding
 export interface AppRuntimeOptions {
   config: AppConfig;
   platform?: Partial<PlatformBindings>;
+  /** 可注入的远程配置/公开 flags 服务（测试或嵌入场景覆盖默认实现） */
+  remoteConfig?: RemoteConfigService;
   now?: () => number;
   logger?: (message: string, detail?: unknown) => void;
 }
@@ -79,6 +82,8 @@ export interface AppRuntime {
   deepLinkRouter: DeepLinkRouter;
   compliance: ComplianceService;
   paymentRegistry: PaymentAdapterRegistry;
+  /** 远程配置 / 公开 feature flags 状态容器（启动时尽力拉取，失败静默回落默认值） */
+  remoteConfig: RemoteConfigService;
   /** 订阅深链/推送路由意图（导航层监听并跳转） */
   subscribeRoute(listener: (route: DeepLinkRoute) => void): () => void;
   /** 启动：恢复会话、绑定网络恢复刷新、深链与推送路由；返回清理函数 */
@@ -145,6 +150,13 @@ export function createAppRuntime(options: AppRuntimeOptions): AppRuntime {
   const offlineCache = new OfflineCache(platform.storage);
   const compliance = createComplianceService();
   const paymentRegistry = createPaymentAdapterRegistry(platform.paymentAdapters);
+  const remoteConfig =
+    options.remoteConfig ??
+    createRemoteConfigService({
+      client,
+      now: options.now,
+      logger: log,
+    });
 
   const deepLinkRouter = createDeepLinkRouter({
     linking: platform.linking,
@@ -179,6 +191,7 @@ export function createAppRuntime(options: AppRuntimeOptions): AppRuntime {
     deepLinkRouter,
     compliance,
     paymentRegistry,
+    remoteConfig,
     subscribeRoute: (listener) => {
       routeListeners.add(listener);
       return () => {
@@ -187,6 +200,8 @@ export function createAppRuntime(options: AppRuntimeOptions): AppRuntime {
     },
     start: async () => {
       await sessionManager.restore();
+      // 远程配置/公开 flags 为尽力而为：不 await、不阻塞启动；离线或失败时服务内部静默回落默认配置。
+      void remoteConfig.refresh().catch(() => undefined);
       const unbindReconnect = bindRefreshOnReconnect(platform.network, () => {
         void cart?.load().catch(() => undefined);
       });

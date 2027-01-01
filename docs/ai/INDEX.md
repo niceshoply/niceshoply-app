@@ -1,11 +1,11 @@
 # niceshoply-app 上下文索引（docs/ai/INDEX.md）
 
-> 独立客户端 App（React Native + TypeScript）。实现状态：TASK-M3-01（W32）MVP 完成，147 个单元测试通过；真机/模拟器与 Maestro 未执行（见 `debt.md`）。
+> 独立客户端 App（React Native + TypeScript）。实现状态：TASK-M3-01（W32）MVP 完成，162 个单元测试通过；真机/模拟器与 Maestro 未执行（见 `debt.md`）。
 
 | 任务类型 | 必读文件 | 典型允许路径 |
 |---|---|---|
 | 新增/修改功能 | `AGENTS.md`、`docs/spec/features/app-mvp.md`、`docs/spec/domain/app-architecture.md`、`docs/spec/traceability.yaml`、相关 UC 卡、`../niceshoply-shared/contracts/openapi/niceshoply-public-v1.yaml`、`../niceshoply-shared/packages/sdk-ts/README.md`、`contracts.lock` | `niceshoply-app/src/**`、`niceshoply-app/tests/**`、`niceshoply-app/docs/spec/**` |
-| 修改启动配置/环境校验 | `src/platform/config.ts`、`src/platform/remoteConfig.ts`、`docs/spec/uc/UC-APP-006.yaml`、`tests/config.test.ts` | `src/platform/config.ts`、`src/platform/remoteConfig.ts`、`tests/config.test.ts` |
+| 修改启动配置/环境校验 | `src/platform/config.ts`、`src/platform/remoteConfig.ts`、`src/features/remoteConfig/*`、`docs/spec/uc/UC-APP-006.yaml`、`docs/spec/uc/UC-APP-007.yaml`、`tests/config.test.ts`、`tests/remote-config.test.ts` | `src/platform/config.ts`、`src/platform/remoteConfig.ts`、`src/features/remoteConfig/**`、`tests/config.test.ts`、`tests/remote-config.test.ts` |
 | 修改 API 层（会话/客户端/错误/重试/幂等） | `src/api/{client,session,oauthCallback,errors,retry,idempotency,redact,types}.ts`、`docs/spec/domain/app-architecture.md` §1/§3、`tests/auth-pkce.test.ts` | `src/api/**`、`tests/auth-pkce.test.ts` |
 | 修改功能层（状态机/服务/纯函数） | 对应 `src/features/<feature>/*.ts`、对应 `docs/spec/uc/UC-APP-00N.yaml`、对应 `tests/*.test.ts` | `src/features/<feature>/**`、`tests/**` |
 | 修改屏幕组件 | `src/app/providers.tsx`、`src/app/runtime.ts`、`src/shared/ui/*`、对应 `src/features/<feature>/screens/*.tsx` | `src/features/<feature>/screens/**`、`src/shared/ui/**` |
@@ -20,7 +20,7 @@
 ```powershell
 cd niceshoply-app
 pnpm run typecheck          # tsc --noEmit -p tsconfig.json
-pnpm run test               # vitest run（6 文件 / 147 用例）
+pnpm run test               # vitest run（7 文件 / 162 用例）
 ```
 
 共享仓库校验（工作区根）：`.\.agents\verify-spec.ps1`（spec-gate）、`.\.agents\verify-arch.ps1`（archcheck）。

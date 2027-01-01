@@ -1,6 +1,7 @@
 // React Context：向屏幕组件注入 AppRuntime 与导航 API（不引入额外状态管理库）。
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { RemoteConfigState } from '../features/remoteConfig/remoteConfigService';
 import type { Route } from './navigation';
 import type { AppRuntime } from './runtime';
 
@@ -14,6 +15,21 @@ export function useRuntime(): AppRuntime {
   const runtime = useContext(RuntimeContext);
   if (!runtime) throw new Error('useRuntime 必须在 RuntimeProvider 内使用');
   return runtime;
+}
+
+/**
+ * 订阅远程配置/公开 flags 状态（数据源为 RuntimeProvider 注入的 runtime.remoteConfig）：
+ * 首帧返回当前状态（默认全部 flag 关闭），flags 拉取完成或回落时触发重渲染。
+ */
+export function useRemoteConfig(): RemoteConfigState {
+  const runtime = useRuntime();
+  const service = runtime.remoteConfig;
+  const [state, setState] = useState<RemoteConfigState>(() => service.getState());
+  useEffect(() => {
+    setState(service.getState());
+    return service.subscribe(setState);
+  }, [service]);
+  return state;
 }
 
 export interface NavigationApi {

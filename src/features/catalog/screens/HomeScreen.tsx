@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useNavigation, useRuntime } from '../../../app/providers';
+import { useNavigation, useRemoteConfig, useRuntime } from '../../../app/providers';
 import { usePagedList } from '../../../app/hooks';
 import { formatPriceRange } from '../../../shared/money';
 import { Button } from '../../../shared/ui/Button';
@@ -8,6 +8,11 @@ import { EmptyState, ErrorBanner, LoadingView } from '../../../shared/ui/Feedbac
 import { Screen } from '../../../shared/ui/Screen';
 import { colors, radius, spacing } from '../../../shared/ui/theme';
 import type { Collection, ProductSummary } from '../../../api/types';
+import {
+  resolveAppFeatureFlags,
+  resolveHomeQuickNav,
+  type HomeQuickNavId,
+} from '../../remoteConfig/featureFlags';
 import { productPageFetcher } from '../catalogService';
 
 export function HomeScreen() {
@@ -15,6 +20,29 @@ export function HomeScreen() {
   const nav = useNavigation();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [searchText, setSearchText] = useState('');
+  // 公开 flags（GET /api/v1/meta/flags）：niceshoply.storefront.new_nav 开启时首页快捷导航新增“订单查询”入口。
+  const remoteConfigState = useRemoteConfig();
+  const quickNav = resolveHomeQuickNav(resolveAppFeatureFlags(remoteConfigState.config));
+
+  const openQuickNav = (id: HomeQuickNavId) => {
+    switch (id) {
+      case 'cart':
+        nav.navigate({ name: 'Cart' });
+        break;
+      case 'orders':
+        nav.navigate({ name: 'Orders' });
+        break;
+      case 'order_lookup':
+        nav.navigate({ name: 'OrderLookup' });
+        break;
+      case 'account':
+        nav.navigate({ name: runtime.sessionManager.isAuthenticated() ? 'Profile' : 'Login' });
+        break;
+      case 'settings':
+        nav.navigate({ name: 'Settings' });
+        break;
+    }
+  };
 
   const fetchPage = useCallback(
     (cursor: string | null) => productPageFetcher(runtime.client, { limit: 10, sort: 'newest' })(cursor),
@@ -54,10 +82,15 @@ export function HomeScreen() {
       </View>
 
       <View style={styles.quickRow}>
-        <Button title="购物车" variant="secondary" onPress={() => nav.navigate({ name: 'Cart' })} testID="home-cart-button" />
-        <Button title="我的订单" variant="secondary" onPress={() => nav.navigate({ name: 'Orders' })} testID="home-orders-button" />
-        <Button title="登录/我的" variant="secondary" onPress={() => nav.navigate({ name: runtime.sessionManager.isAuthenticated() ? 'Profile' : 'Login' })} testID="home-account-button" />
-        <Button title="设置" variant="secondary" onPress={() => nav.navigate({ name: 'Settings' })} testID="home-settings-button" />
+        {quickNav.map((entry) => (
+          <Button
+            key={entry.id}
+            title={entry.title}
+            variant="secondary"
+            onPress={() => openQuickNav(entry.id)}
+            testID={entry.testID}
+          />
+        ))}
       </View>
 
       {collections.length > 0 ? (

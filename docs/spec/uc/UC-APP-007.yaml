@@ -1,0 +1,69 @@
+id: UC-APP-007
+title: "远程配置 / 公开 feature flags 接线：启动与刷新时匿名拉取 GET /api/v1/meta/flags，经 sanitizeFlagsPayload → sanitizeRemoteConfig 清洗为安全子集，离线/失败静默回落默认配置，已登记 client_visible flag 控制首页导航、搜索排序提示与结算快捷支付入口"
+requirement:
+  - REQ-APP-001
+system: niceshoply-app
+priority: P1
+preconditions:
+  - "App 已通过 validateAppConfig 校验启动配置并装配 AppRuntime（client 由 createAppClient 封装 @niceshoply/sdk-ts）"
+  - "公开 flags 端点 GET /api/v1/meta/flags（契约 operationId: getClientFlags）返回 ClientFlags 形状 { flags: { <key>: { enabled: boolean, variant? } } }；单测使用 mock fetch，不访问真实网络"
+given:
+  - "服务端返回已登记 client_visible flag（niceshoply.storefront.new_nav / niceshoply.catalog.search_v2 / niceshoply.checkout.express）的 enabled/variant，或夹带未登记 flag key、顶层安全敏感字段（apiBaseUrl/oidcClientId/authorizeUrl/env/deepLinkHost 等）或非法 enabled"
+  - "网络离线、接口返回 4xx/5xx 或超时；或 AppRuntime 启动时 flags 请求尚未返回"
+  - "远程配置可能携带白名单展示字段 maintenance/maintenanceMessage/announcement"
+when:
+  - "AppRuntime.start() 触发 remoteConfig.refresh()（不 await、不阻塞启动）；或调用方显式 refresh()/并发 refresh()"
+  - "页面通过 useRemoteConfig() 订阅 runtime.remoteConfig 状态并调用 resolveAppFeatureFlags / resolveHomeQuickNav / resolveSearchExperience / resolveCheckoutExperience / resolveRemoteNotice"
+then:
+  - "AppClient.getFlags 以匿名 GET /api/v1/meta/flags 请求：即使已登录也不附带 Authorization、不触发令牌刷新；401 不进入刷新重放且不清除会话"
+  - "sanitizeFlagsPayload 只提取已登记 client_visible flag 的布尔 enabled（丢弃 variant，未登记 key 记入 ignoredKeys）；flags 缺失/非对象或 enabled 非布尔整体拒绝；顶层安全敏感字段经 sanitizeRemoteConfig 整体拒绝且不回显值；顶层白名单展示字段校验后保留"
+  - "状态 ready 时 config.flags 仅含白名单布尔值，isFlagEnabled 仅对严格 true 返回 true；状态 fallback 时 config 等于默认配置（flag 全部关闭）、error 为非敏感中文提示、refresh() 不 reject"
+  - "并发 refresh 复用同一在途请求并通知每个订阅者；启动在 flags 请求未返回/失败时不被阻塞，默认关闭全部 flag；可注入 remoteConfig 服务并原样暴露给 runtime"
+  - "flag 生效（默认关闭）：niceshoply.storefront.new_nav 开启时首页快捷导航在“我的订单”后新增“订单查询”（OrderLookup）入口；niceshoply.catalog.search_v2 开启时搜索页显示新版排序提示；niceshoply.checkout.express 开启时结算页显示快捷支付提示并在报价返回后自动选择推荐配送方式重新报价一次；maintenance 优先于 announcement 作为全局提示"
+tests:
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "sanitizeFlagsPayload 仅提取客户端可见的已登记 flag 的布尔值并忽略未登记键与 variant"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "sanitizeFlagsPayload 拒绝非对象响应、缺失 flags 对象与 enabled 非布尔的项"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "sanitizeFlagsPayload 复用白名单清洗：顶层安全敏感字段整体拒绝、未知字段忽略"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "isRemoteFlagEnabled 与 resolveAppFeatureFlags 默认全部关闭且仅认布尔 true"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "resolveRemoteNotice 优先展示维护提示并回落公告或空"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "resolveHomeQuickNav 在 storefront.new_nav 关闭时保持经典入口，开启时增加订单查询入口"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "resolveSearchExperience 与 resolveCheckoutExperience 受 catalog.search_v2 与 checkout.express 控制"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createRemoteConfigService 拉取 /api/v1/meta/flags 并清洗为安全配置"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createRemoteConfigService 在请求失败或响应非法时静默回落默认配置且不抛异常"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createRemoteConfigService 并发 refresh 复用同一请求并通知每个订阅者"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "AppClient.getFlags 以匿名 GET 请求 /api/v1/meta/flags 且 401 不触发会话刷新"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createAppRuntime 启动时不阻塞地拉取公开 flags 并让首页导航与结算快捷支付受 flag 控制"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createAppRuntime 在 flags 请求未返回时启动不被阻塞，返回后公开 flags 才生效"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createAppRuntime 在 flags 接口不可用时仍正常启动并保持默认关闭的 flag"
+    type: unit
+  - path: niceshoply-app/tests/remote-config.test.ts
+    name: "createAppRuntime 接受注入的远程配置服务并原样暴露给 runtime 与页面"
+    type: unit
+status: passing

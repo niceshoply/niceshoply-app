@@ -2,7 +2,7 @@
 
 - 需求 ID：`REQ-APP-001` ~ `REQ-APP-012`（`REQ-APP-013` 评价/收藏/客服为 P2 后续，不在本期）
 - 所属系统/产品目录：`niceshoply-app` / `niceshoply-app/`
-- 状态：In Progress（MVP 代码与 147 个单元测试全部通过；真机/模拟器与 Maestro E2E 尚未运行，见 §13 与 `docs/ai/debt.md`）
+- 状态：In Progress（MVP 代码与 162 个单元测试全部通过；真机/模拟器与 Maestro E2E 尚未运行，见 §13 与 `docs/ai/debt.md`；波次 5 已接线远程 flags/远程配置（D-APP-007）并将 `vitest.config` 迁移为 `.mts`（D-APP-014））
 - 版本：v0.1
 - 负责人/评审人：TASK-M3-01 客户端 worker / 待评审
 - 关联契约：`niceshoply-public-v1`（OpenAPI v1，`contracts.lock` contractsVersion=0.1.0，`sdk-ts: 0.1.0`）
@@ -14,8 +14,8 @@
 - 本功能目标：在 `niceshoply-app` 新建 React Native + TypeScript 工程，覆盖启动配置、OIDC 登录/注册/登出、商品浏览/搜索、购物车、结算下单（幂等）、支付（沙箱 + 可插拔）、订单中心、地址/个人资料、推送/深链（P1）、离线缓存与弱网、设置与隐私合规（REQ-APP-001..012）。
 - 成功度量（可观察）：
   - `pnpm run typecheck` 通过（`tsc --noEmit -p tsconfig.json`，exit 0）；
-  - `pnpm run test` 通过：6 个测试文件、147 个真实用例全部通过（不访问真实网络）；
-  - 共享仓库 `spec-gate` 对本产品 target 0 failure（6 张 UC 卡、147 条映射测试与 `traceability.yaml` 双向一致）；
+  - `pnpm run test` 通过：7 个测试文件、162 个真实用例全部通过（不访问真实网络），无 Vite `configLoader: 'native'` 的 ESM 警告；
+  - 共享仓库 `spec-gate` 对本产品 target 0 failure（7 张 UC 卡 UC-APP-001..007、162 条映射测试与 `traceability.yaml` 双向一致；其中 UC-APP-007 的 traceability 条目由 lead 合并）；
   - `archcheck` 前端导入边界检查通过（无跨产品相对路径导入，仅依赖 `@niceshoply/sdk-ts` 0.1.0）。
 
 ## 2. 非目标
@@ -43,7 +43,8 @@
 
 1. 前置条件：构建期注入环境变量（`APP_ENV`、`API_BASE_URL`、`OIDC_CLIENT_ID`、`OIDC_REDIRECT_URI`、`OIDC_SCOPE`、`DEEP_LINK_HOST` 等）或 `globalThis.__NICESHOPLY_CONFIG__`；启动时 `validateAppConfig` 校验通过。
 2. 主流程：
-   - 启动 → `createAppRuntime` 装配：恢复安全存储会话 → 绑定网络恢复刷新 → 处理冷启动深链 → 绑定推送点击路由。
+   - 启动 → `createAppRuntime` 装配：恢复安全存储会话 → 尽力拉取公开 flags（`GET /api/v1/meta/flags`，不 await、失败静默回落默认配置）→ 绑定网络恢复刷新 → 处理冷启动深链 → 绑定推送点击路由。
+   - 远程配置/feature flags（D-APP-007）：`runtime.remoteConfig`（`createRemoteConfigService`）经 `AppClient.getFlags()` 匿名拉取 `GET /api/v1/meta/flags`，响应经 `sanitizeFlagsPayload`（内部复用 `sanitizeRemoteConfig` 白名单清洗）得到安全子集存入可订阅状态；页面通过 `useRemoteConfig()` 订阅，`resolveAppFeatureFlags` 只消费已登记 `client_visible` flag：`niceshoply.storefront.new_nav` 开启时首页快捷导航新增“订单查询”入口；`niceshoply.catalog.search_v2` 开启时搜索页显示新版排序提示；`niceshoply.checkout.express` 开启时结算页显示快捷支付提示并在报价返回后自动选择推荐配送方式重新报价一次；`maintenance`/`announcement`（若远程配置源提供）在应用壳展示全局提示（维护优先）。
    - 登录：`LoginScreen` 支持账号密码（`POST /api/v1/auth/login`）或 OIDC PKCE（`authorize` → 系统授权会话 → 回调 → `/oauth2/token`）；注册走 `RegisterScreen` → `POST /api/v1/auth/register` 后登录；登录成功 `cart.afterLogin()` 合并游客购物车并触发 `push.register()`（best-effort）。
    - 首页/浏览：`HomeScreen` 加载分类与商品列表（游标分页）；`ProductListScreen` 按分类筛选/排序/加载更多；`ProductDetailScreen` 选择规格（仅基于 API 返回的 SKU/选项可用性）、输入自由文本选项、数量 1~999、加入购物车。
    - 搜索：`SearchScreen` 输入关键词、价格区间（最小货币单位整数）、属性 token、排序 → `GET /api/v1/catalog/search`，空态/错误态/加载更多。
@@ -91,7 +92,8 @@
 | R-021 | 弱网重试只针对网络错误、超时、408/425/429/5xx，指数退避 `base*2^(n-1)` 上限 5s 并加 0~20% 抖动，最多 3 次尝试；4xx 不重试；写请求重试必须携带显式幂等键 | REQ-APP-011，`src/api/retry.ts`、`src/api/client.ts` |
 | R-022 | 结算/支付等交易操作前 `assertOnlineForTransaction` 离线抛 `OfflineBlockedError`；网络恢复 online 时 `bindRefreshOnReconnect` 触发刷新（每次恢复只触发一次） | REQ-APP-011 |
 | R-023 | 设置偏好仅允许受支持语言（zh-CN/en）与币种（USD/CNY/EUR/GBP/JPY）；法律/客服链接强制 https；账号注销/数据导出无契约端点时返回占位结果不发请求 | REQ-APP-012 |
-| R-024 | 401 自动刷新重放一次，刷新失败清会话并通知；`auth:'none'` 请求（游客订单查询）不触发刷新/清会话 | REQ-APP-002 |
+| R-024 | 401 自动刷新重放一次，刷新失败清会话并通知；`auth:'none'` 请求（游客订单查询、公开 flags）不触发刷新/清会话 | REQ-APP-002 |
+| R-025 | 公开 feature flags 远程接线：`AppRuntime.start()` 后台尽力拉取 `GET /api/v1/meta/flags`（匿名，不附带 Authorization、不触发令牌刷新；不 await、不阻塞启动）；`sanitizeFlagsPayload` 只提取 `CLIENT_VISIBLE_FLAG_KEYS`（`niceshoply.storefront.new_nav`、`niceshoply.catalog.search_v2`、`niceshoply.checkout.express`）的布尔 `enabled`（丢弃 `variant`，未登记 key 记入 `ignoredKeys`），`flags` 缺失/非对象或 `enabled` 非布尔整体拒绝，顶层安全敏感字段经 `sanitizeRemoteConfig` 整体拒绝；离线/HTTP 失败/响应非法时静默回落默认配置（全部 flag 关闭），`refresh()` 不 reject 且并发调用复用同一请求；`maintenance` 优先于 `announcement` 作为全局提示 | REQ-APP-001，`src/platform/remoteConfig.ts`、`src/features/remoteConfig/*`、`src/api/client.ts`（`getFlags`） |
 
 ## 6. 状态机与生命周期
 
@@ -128,13 +130,14 @@
 
 - 数据所有权：交易事实（商品、购物车、报价、订单、支付、会员、地址）全部归 `niceshoply` 服务端；App 只读缓存展示数据与只读订单快照。
 - 审计/保留/隐私：日志只记录脱敏摘要（`toLogSafeSession`、`redactHeaders`、`redactForLog`）；缓存可按 `clear()` 清空；不缓存令牌/结算报价/支付/购物车数据。
-- Feature Flag：远程配置 `flags` 仅接受白名单键名（`^[a-z][a-z0-9_.-]{0,63}$`）与布尔值，最多 50 个；本期未接入远程配置拉取端点（见债务）。
+- Feature Flag：远程配置 `flags` 仅接受白名单键名（`^[a-z][a-z0-9_.-]{0,63}$`）与布尔值，最多 50 个；启动/刷新时由 `createRemoteConfigService` 经 `AppClient.getFlags()` 拉取契约公开端点 `GET /api/v1/meta/flags`（仅返回 `client_visible=true` 的 `enabled`/`variant`），再经 `sanitizeFlagsPayload` → `sanitizeRemoteConfig` 清洗为 `RemoteConfig`（`runtime.remoteConfig`，可注入/可订阅，默认值 `createDefaultRemoteConfig()`：全部 flag 关闭、无公告）；`variant` 不进入客户端安全配置，未登记 key 忽略；离线/失败静默回落默认值。`maintenance`/`maintenanceMessage`/`announcement` 字段暂无远程来源，保留在 `RemoteConfig` 与全局提示 UI（`resolveRemoteNotice`）中。
 
 ## 8. 接口与事件
 
 | 类型 | 名称/ID | 契约版本 | 说明 |
 |---|---|---|---|
 | OIDC | `GET /oauth2/authorize`、`POST /oauth2/token`、`POST /oauth2/revoke` | public v1 | 授权码 + PKCE S256；token/revoke 由 SDK 助手调用 |
+| API | `GET /api/v1/meta/flags`（`getClientFlags`） | public v1 | 客户端可见特性开关：匿名请求（不附带 Authorization、401 不刷新令牌），响应 `ClientFlags{flags:{<key>:{enabled,variant?}}}` 经 `sanitizeFlagsPayload` 清洗；启动时尽力拉取、失败静默回落默认配置 |
 | API | `POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/refresh`、`POST /api/v1/auth/logout`、`GET /api/v1/auth/me` | public v1 | 注册/密码登录/刷新/登出；`auth/me` 由 SDK 会话恢复使用 |
 | API | `GET /api/v1/catalog/products`、`GET /api/v1/catalog/products/{productId}`、`GET /api/v1/catalog/search`、`GET /api/v1/catalog/collections`、`GET /api/v1/catalog/collections/{handle}`、`GET /api/v1/catalog/brands` | public v1 | 游标分页/筛选/搜索；attributes 重复 query 参数 |
 | API | `GET /api/v1/cart`、`POST /api/v1/cart/items`、`PATCH /api/v1/cart/items/{itemId}`、`DELETE /api/v1/cart/items/{itemId}`、`POST /api/v1/cart/merge` | public v1 | 游客 `X-Cart-Token`，会员 Bearer；写请求均带 `Idempotency-Key` |
@@ -167,7 +170,7 @@
 
 ## 10. 验收标准
 
-> 每条验收标准同时落成 `docs/spec/uc/UC-APP-001..006.yaml` 并在 `docs/spec/traceability.yaml` 中映射到至少一个自动化测试（全部 `status: passing`）。
+> 每条验收标准同时落成 `docs/spec/uc/UC-APP-001..007.yaml` 并在 `docs/spec/traceability.yaml` 中映射到至少一个自动化测试（全部 `status: passing`；UC-APP-007 的 traceability 条目由 lead 在波次 5 收尾时合并）。
 
 | 用例 ID | Given | When | Then | 测试文件/名称 | 状态 |
 |---|---|---|---|---|---|
@@ -177,6 +180,7 @@
 | UC-APP-004 | 待支付订单 + 沙箱/外部重定向适配器 | 支付创建→调起→服务端轮询；失败/取消/超时/离线/重复点击/刷新 | 最终状态以服务端为准；同订单重试复用幂等键；超时进入 timeout 不宣称成功；离线与非法状态拦截（20 例） | `niceshoply-app/tests/payments.test.ts` | passing |
 | UC-APP-005 | 在线/离线/弱网；合法/非法深链；推送注册可能失败；设置/合规入口 | loadWithCache、重连刷新、深链与通知点击、推送注册、重试与错误归一、偏好/法律链接/合规占位、日志脱敏 | 缓存白名单+TTL+拒绝敏感/交易数据；离线不请求；深链安全拒绝；推送失败不抛出；重试只对可重试错误；合规占位不发请求（23 例） | `niceshoply-app/tests/offline-deeplink.test.ts` | passing |
 | UC-APP-006 | 环境变量/注入配置、不可信远程配置、SecureStorage 与普通存储 | validateAppConfig/createAppConfig、sanitizeRemoteConfig、SessionManager 初始化/落盘/登出、表单校验 | 缺失/非法/密钥字段报错且不回显值；生产 https 强制；远程配置白名单；令牌只入 secureStorage；校验与格式化稳定（18 例） | `niceshoply-app/tests/config.test.ts` | passing |
+| UC-APP-007 | 公开 flags 端点返回已登记 client_visible flag/未登记 key/非法 enabled/顶层敏感字段；接口失败或未返回；启动尚未完成 flags 拉取 | AppRuntime.start()/refresh() 拉取 `GET /api/v1/meta/flags`，sanitizeFlagsPayload 清洗，页面按 flag 渲染首页导航入口/搜索提示/结算快捷支付/全局维护公告 | 匿名请求不带 Authorization、401 不刷新会话；仅提取白名单布尔值（丢弃 variant）；非法/敏感响应整体拒绝；失败静默回落默认配置且不阻塞启动；并发 refresh 去重；flag 默认关闭、开启后对应 UI 行为生效（15 例） | `niceshoply-app/tests/remote-config.test.ts`（见 UC-APP-007.yaml 全部 15 个映射） | passing |
 
 ## 11. 测试与证据
 
@@ -187,16 +191,17 @@
   - `tests/payments.test.ts` — 20 例（`// spec: UC-APP-004`）
   - `tests/offline-deeplink.test.ts` — 23 例（`// spec: UC-APP-005`）
   - `tests/config.test.ts` — 18 例（`// spec: UC-APP-006`）
-  - 合计 **6 个文件、147 个用例**；公共夹具 `tests/helpers/mockApi.ts`（可编程 mock server、虚拟时钟、契约夹具、`createTestAuth`）。
-  - 契约断言覆盖：OIDC token、auth register/login/refresh/logout、catalog products/search、cart items/merge、checkout quote、orders 创建（幂等头）/cancel/confirm/lookup、payments 创建/查询、customers me/addresses CRUD。
+  - `tests/remote-config.test.ts` — 15 例（`// spec: UC-APP-007`：远程配置/公开 flags 清洗、`AppClient.getFlags`、`createRemoteConfigService`、`createAppRuntime` 启动接线与 flag 驱动的 UI 解析）
+  - 合计 **7 个文件、162 个用例**；公共夹具 `tests/helpers/mockApi.ts`（可编程 mock server、虚拟时钟、契约夹具、`createTestAuth`）。
+  - 契约断言覆盖：OIDC token、auth register/login/refresh/logout、catalog products/search、cart items/merge、checkout quote、orders 创建（幂等头）/cancel/confirm/lookup、payments 创建/查询、customers me/addresses CRUD、`GET /api/v1/meta/flags`（匿名、无 Authorization）。
 - 集成/契约/E2E：Maestro 流程 4 条位于 `e2e/flows/*.yaml`（登录→浏览→加购→结算→沙箱支付→订单详情；搜索→详情→加购；订单取消/确认；地址新增）。**本机无模拟器/真机，未执行**；需 Maestro CLI + 原生壳工程后运行。
 - Parity fixture：不适用（非主题/插件/DSL 产品）。
 - 安全/性能/可访问性：单测覆盖令牌安全存储约束、日志脱敏、缓存敏感字段拒绝、深链拒绝不安全 URL、配置密钥字段拒绝；性能/可访问性未做专项测试（记入债务）。
 - 手动验证：无（无原生壳工程/模拟器）。
 - 命令：
   - `cd niceshoply-app && pnpm run typecheck` → exit 0
-  - `cd niceshoply-app && pnpm run test` → `Test Files 6 passed (6)` / `Tests 147 passed (147)`
-  - 共享仓库 spec-gate（本地 Go 或 `verify-spec.ps1`）：本产品 target 0 failure（6 UC、147 mapped tests）；其他 target 的瞬时失败记录于 `.agents/reports/w32-app-mvp.md`
+  - `cd niceshoply-app && pnpm run test` → `Test Files 7 passed (7)` / `Tests 162 passed (162)`（`vitest.config.mts` 以 ESM 加载，无 Vite `configLoader: 'native'` 警告）
+  - 共享仓库 spec-gate（本地 Go 或 `verify-spec.ps1`）：本产品 target 0 failure（7 UC、162 mapped tests；UC-APP-007 的 traceability 条目在 lead 合并后生效）；其他 target 的瞬时失败记录于 `.agents/reports/w32-app-mvp.md`
   - `verify-arch.ps1` / archcheck：OK（0 warning）
 
 ## 12. 指标与告警
@@ -212,7 +217,7 @@
 |---|---|---|
 | 无原生壳工程（android/ios）、无真机/模拟器运行，Maestro E2E 未执行 | 客户端 / DevOps | 下一里程碑（原生壳工程建立后） |
 | RN 原生模块未接线：AsyncStorage、Keychain/Keystore、NetInfo、Linking、推送 SDK、平台支付 SDK 均为适配器接口 + 内存/占位实现 | 客户端 | 原生壳工程阶段 |
-| 推送 token 注册端点、账号注销/数据导出端点、远程配置拉取端点未在契约中提供（占位实现） | 服务端/契约 RFC | 契约补充后 |
+| 推送 token 注册端点、账号注销/数据导出端点未在契约中提供（占位实现）；远程配置仅接入契约公开的 `GET /api/v1/meta/flags`（仅下发 client_visible flags），`maintenance`/`announcement` 等展示字段暂无远程来源（`RemoteConfig`/全局提示 UI 已就绪，待远程配置源） | 服务端/契约 RFC | 契约补充后 |
 | `@react-native/babel-preset`、`@react-native/metro-config` 未安装（仅 `metro-config` 回退），babel/metro 原生构建未验证 | 客户端 | 原生壳工程阶段 |
 | 无 ESLint/格式化与 RN 组件渲染测试（仅 tsc + vitest Node 单测） | 客户端 | 后续 |
 | 详见 `docs/ai/debt.md` | — | — |

@@ -35,6 +35,7 @@ import type {
   UpdateCustomerRequest,
   AddCartItemRequest,
   CancelOrderRequest,
+  ClientFlags,
 } from './types';
 
 export interface IdempotentCallOptions {
@@ -102,6 +103,13 @@ export interface AppClient {
   createAddress(body: AddressInput, opts?: IdempotentCallOptions): Promise<Address>;
   updateAddress(addressId: string, body: AddressInput, opts?: IdempotentCallOptions): Promise<Address>;
   deleteAddress(addressId: string, opts?: IdempotentCallOptions): Promise<void>;
+
+  // meta
+  /**
+   * 拉取客户端可见特性开关（契约 operationId: getClientFlags，`GET /api/v1/meta/flags`）。
+   * 匿名端点：不附带 Authorization，401 也不进入令牌刷新流程；失败由调用方（远程配置服务）回落默认值。
+   */
+  getFlags(): Promise<ClientFlags>;
 }
 
 interface InternalCallOptions {
@@ -249,5 +257,11 @@ export function createAppClient(deps: AppClientDeps): AppClient {
       write((callOpts) => raw.updateAddress(addressId, body, callOpts), { idempotencyKey: opts?.idempotencyKey, auth: 'required' }),
     deleteAddress: (addressId, opts) =>
       write((callOpts) => raw.deleteAddress(addressId, callOpts), { idempotencyKey: opts?.idempotencyKey, auth: 'required' }),
+
+    // --- meta ---
+    // 契约 getClientFlags（GET /api/v1/meta/flags）为匿名端点：经 SDK 低层 request 显式传 auth:false，
+    // 不附带 Authorization、不触发 ensureFreshAccessToken（避免启动时因匿名 flags 请求触发令牌刷新/会话过期）；
+    // AppClient 层 auth:'none' 使 401 不进入刷新重放；读请求沿默认弱网重试策略，由远程配置服务静默兜底。
+    getFlags: () => read(() => raw.request<ClientFlags>('GET', '/api/v1/meta/flags', { auth: false }), { auth: 'none' }),
   };
 }

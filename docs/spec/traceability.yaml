@@ -479,3 +479,53 @@ entries:
         name: "format 工具脱敏邮箱手机号并格式化日期与选项摘要"
         type: unit
     status: passing
+  - uc: UC-APP-007
+    requirement:
+      - REQ-APP-001
+    tests:
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "sanitizeFlagsPayload 仅提取客户端可见的已登记 flag 的布尔值并忽略未登记键与 variant"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "sanitizeFlagsPayload 拒绝非对象响应、缺失 flags 对象与 enabled 非布尔的项"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "sanitizeFlagsPayload 复用白名单清洗：顶层安全敏感字段整体拒绝、未知字段忽略"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "isRemoteFlagEnabled 与 resolveAppFeatureFlags 默认全部关闭且仅认布尔 true"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "resolveRemoteNotice 优先展示维护提示并回落公告或空"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "resolveHomeQuickNav 在 storefront.new_nav 关闭时保持经典入口，开启时增加订单查询入口"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "resolveSearchExperience 与 resolveCheckoutExperience 受 catalog.search_v2 与 checkout.express 控制"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createRemoteConfigService 拉取 /api/v1/meta/flags 并清洗为安全配置"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createRemoteConfigService 在请求失败或响应非法时静默回落默认配置且不抛异常"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createRemoteConfigService 并发 refresh 复用同一请求并通知每个订阅者"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "AppClient.getFlags 以匿名 GET 请求 /api/v1/meta/flags 且 401 不触发会话刷新"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createAppRuntime 启动时不阻塞地拉取公开 flags 并让首页导航与结算快捷支付受 flag 控制"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createAppRuntime 在 flags 请求未返回时启动不被阻塞，返回后公开 flags 才生效"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createAppRuntime 在 flags 接口不可用时仍正常启动并保持默认关闭的 flag"
+        type: unit
+      - path: niceshoply-app/tests/remote-config.test.ts
+        name: "createAppRuntime 接受注入的远程配置服务并原样暴露给 runtime 与页面"
+        type: unit
+    status: passing

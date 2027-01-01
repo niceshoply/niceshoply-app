@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useNavigation, useRuntime } from '../../../app/providers';
+import { useNavigation, useRemoteConfig, useRuntime } from '../../../app/providers';
 import type { Address, ShippingOption } from '../../../api/types';
 import { formatMoneyValue } from '../../../shared/money';
 import { Button } from '../../../shared/ui/Button';
@@ -9,11 +9,16 @@ import { Card, Divider, Screen, SectionTitle } from '../../../shared/ui/Screen';
 import { TextField } from '../../../shared/ui/TextField';
 import { colors, radius, spacing } from '../../../shared/ui/theme';
 import { formatAddressLine, toAddressInput } from '../../addresses/addressValidation';
+import { resolveAppFeatureFlags, resolveCheckoutExperience } from '../../remoteConfig/featureFlags';
 import { createCheckoutController, quoteAmountRows, quotePriceChangedNotice, type CheckoutState } from '../checkoutFlow';
 
 export function CheckoutScreen() {
   const runtime = useRuntime();
   const nav = useNavigation();
+  // 公开 flags：niceshoply.checkout.express 开启时启用结算页快捷支付入口（自动选择推荐配送方式）。
+  const remoteConfigState = useRemoteConfig();
+  const checkoutExperience = resolveCheckoutExperience(resolveAppFeatureFlags(remoteConfigState.config));
+  const expressAutoSelectedRef = useRef(false);
   const controllerRef = useRef<ReturnType<typeof createCheckoutController> | null>(null);
   if (!controllerRef.current) {
     controllerRef.current = createCheckoutController({
@@ -57,7 +62,16 @@ export function CheckoutScreen() {
   useEffect(() => {
     const options = state.quote?.shipping_options;
     if (options && options.length > 0) setShippingOptions(options);
-  }, [state.quote]);
+    // 快捷支付入口（niceshoply.checkout.express）：报价返回后自动选择推荐（第一个）配送方式并重新报价一次；
+    // 只自动执行一次，之后仍可由用户手动切换其它配送方式（flag 默认关闭时不触发）。
+    if (!checkoutExperience.autoSelectFirstShipping || expressAutoSelectedRef.current) return;
+    if (state.status !== 'quoted' || !state.quote || state.shippingMethodId) return;
+    const recommended = state.quote.shipping_options[0];
+    if (!recommended) return;
+    expressAutoSelectedRef.current = true;
+    controller.selectShippingMethod(recommended.id);
+    void controller.quote();
+  }, [state.quote, state.status, state.shippingMethodId, checkoutExperience.autoSelectFirstShipping, controller]);
 
   const selectAddress = (address: Address) => {
     setAddressId(address.id);
@@ -75,6 +89,7 @@ export function CheckoutScreen() {
   return (
     <Screen testID="checkout-screen">
       <Text style={styles.title}>确认订单</Text>
+      {checkoutExperience.expressHint ? <Notice text={checkoutExperience.expressHint} /> : null}
 
       <SectionTitle>收货地址</SectionTitle>
       {addresses.length === 0 ? (

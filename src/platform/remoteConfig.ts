@@ -151,3 +151,108 @@ export function sanitizeRemoteConfig(raw: unknown): RemoteConfigSanitizeResult {
   }
   return { ok: true, config, errors: [], rejectedKeys: [], ignoredKeys };
 }
+
+// ---------------------------------------------------------------------------
+// 公开 feature flags（GET /api/v1/meta/flags，契约 operationId: getClientFlags）
+// ---------------------------------------------------------------------------
+
+/**
+ * 已登记且 `client_visible=true` 的 feature flag key（与 niceshoply `docs/spec/flags.md`
+ * 及 `api/internal/platform/flags.Registry` 保持一致）。
+ * 客户端只消费此列表内的 key；服务端下发的其它 key（未在本 App 登记的开关）一律忽略。
+ */
+export const CLIENT_VISIBLE_FLAG_KEYS = [
+  'niceshoply.storefront.new_nav',
+  'niceshoply.catalog.search_v2',
+  'niceshoply.checkout.express',
+] as const;
+
+export type ClientVisibleFlagKey = (typeof CLIENT_VISIBLE_FLAG_KEYS)[number];
+
+/** 本 App 消费的 flag key 常量（禁止在业务代码中散落硬编码 key 字符串）。 */
+export const FLAG_KEYS = {
+  storefrontNewNav: 'niceshoply.storefront.new_nav',
+  catalogSearchV2: 'niceshoply.catalog.search_v2',
+  checkoutExpress: 'niceshoply.checkout.express',
+} as const satisfies Record<string, ClientVisibleFlagKey>;
+
+/** 远程配置默认值（未加载、加载失败或离线时的安全回退：维护关闭、无公告、全部 flag 关闭）。 */
+export function createDefaultRemoteConfig(): RemoteConfig {
+  return {
+    maintenance: false,
+    maintenanceMessage: null,
+    announcement: null,
+    flags: {},
+    supportUrl: null,
+    privacyPolicyUrl: null,
+    termsUrl: null,
+    minSupportedVersion: null,
+  };
+}
+
+export const DEFAULT_REMOTE_CONFIG: Readonly<RemoteConfig> = createDefaultRemoteConfig();
+
+/** 当前远程配置中某个客户端可见 flag 是否开启：只有严格的布尔 true 才视为开启（默认关闭）。 */
+export function isRemoteFlagEnabled(
+  config: Pick<RemoteConfig, 'flags'> | null | undefined,
+  key: ClientVisibleFlagKey,
+): boolean {
+  return config?.flags?.[key] === true;
+}
+
+/**
+ * 清洗 `GET /api/v1/meta/flags` 响应（契约 `ClientFlags`）：
+ * `{ "flags": { "<key>": { "enabled": boolean, "variant"?: object | null } } }`。
+ * - 只提取 `enabled` 布尔值，`variant` 不进入客户端安全配置（不保留任意变体数据）；
+ * - 不在 `CLIENT_VISIBLE_FLAG_KEYS` 内的 flag key 记入 `ignoredKeys`（未登记/内部开关不下发到状态）；
+ * - 已登记 key 的 `enabled` 缺失或非布尔 → 整个响应视为非法（ok=false），调用方回落默认配置；
+ * - 顶层其它字段（契约不允许）交给 `sanitizeRemoteConfig` 白名单处理：安全敏感键整体拒绝、
+ *   白名单展示字段（如未来远程配置源同发 maintenance/announcement）保留、未知键忽略；
+ * - 最终结果始终经过 `sanitizeRemoteConfig`，保证只包含白名单内的安全子集。
+ */
+export function sanitizeFlagsPayload(raw: unknown): RemoteConfigSanitizeResult {
+  if (!isRecord(raw)) {
+    return { ok: false, config: {}, errors: ['flags 响应必须是包含 flags 对象的 JSON 对象'], rejectedKeys: [], ignoredKeys: [] };
+  }
+  const topLevelKeys = Object.keys(raw).filter((key) => key !== 'flags');
+  if (!isRecord(raw.flags)) {
+    return {
+      ok: false,
+      config: {},
+      errors: ['flags 响应必须是包含 flags 对象的 JSON 对象'],
+      rejectedKeys: [],
+      ignoredKeys: topLevelKeys,
+    };
+  }
+
+  const allowed = new Set<string>(CLIENT_VISIBLE_FLAG_KEYS);
+  const flags: Record<string, boolean> = {};
+  const ignoredFlagKeys: string[] = [];
+  const errors: string[] = [];
+  for (const [key, value] of Object.entries(raw.flags)) {
+    if (!allowed.has(key)) {
+      ignoredFlagKeys.push(key);
+      continue;
+    }
+    if (!isRecord(value) || typeof value.enabled !== 'boolean') {
+      errors.push(`flags.${key}.enabled 必须为布尔值`);
+      continue;
+    }
+    flags[key] = value.enabled; // 仅布尔值；variant 不进入客户端状态
+  }
+  if (errors.length > 0) {
+    return { ok: false, config: {}, errors, rejectedKeys: [], ignoredKeys: ignoredFlagKeys };
+  }
+
+  // 顶层字段 + 归一化后的布尔 flags 一并交给白名单清洗（敏感键整体拒绝、未知键忽略）。
+  const candidate: Record<string, unknown> = { flags };
+  for (const key of topLevelKeys) candidate[key] = raw[key];
+  const sanitized = sanitizeRemoteConfig(candidate);
+  return {
+    ok: sanitized.ok,
+    config: sanitized.config,
+    errors: sanitized.errors,
+    rejectedKeys: sanitized.rejectedKeys,
+    ignoredKeys: [...ignoredFlagKeys, ...sanitized.ignoredKeys],
+  };
+}

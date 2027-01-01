@@ -46,3 +46,5 @@ export type RefundStatus = Schemas['RefundStatus'];
 export type FulfillmentStatus = Schemas['FulfillmentStatus'];
 export type PaymentStatus = Schemas['PaymentStatus'];
 export type AddressList = Schemas['AddressList'];
+/** 客户端可见特性开关（GET /api/v1/meta/flags，契约 operationId: getClientFlags）。 */
+export type ClientFlags = Schemas['ClientFlags'];

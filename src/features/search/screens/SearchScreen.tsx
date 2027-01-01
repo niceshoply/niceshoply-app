@@ -1,16 +1,17 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SearchProductsQuery } from '@niceshoply/sdk-ts';
-import { useNavigation, useRuntime } from '../../../app/providers';
+import { useNavigation, useRemoteConfig, useRuntime } from '../../../app/providers';
 import { usePagedList } from '../../../app/hooks';
 import type { ProductSummary } from '../../../api/types';
 import { formatPriceRange } from '../../../shared/money';
 import { parseNonNegativeInteger } from '../../../shared/validation';
 import { Button } from '../../../shared/ui/Button';
-import { EmptyState, ErrorBanner, LoadingView } from '../../../shared/ui/Feedback';
+import { EmptyState, ErrorBanner, LoadingView, Notice } from '../../../shared/ui/Feedback';
 import { Chip, Screen } from '../../../shared/ui/Screen';
 import { colors, radius, spacing } from '../../../shared/ui/theme';
 import { searchPageFetcher } from '../../catalog/catalogService';
+import { resolveAppFeatureFlags, resolveSearchExperience } from '../../remoteConfig/featureFlags';
 import { SEARCH_SORTS, buildSearchQuery, type SearchSort } from '../searchQuery';
 
 const SORT_LABELS: Record<SearchSort, string> = {
@@ -30,6 +31,9 @@ function initialQuery(query: string | undefined): SearchProductsQuery | null {
 export function SearchScreen({ initialQuery: initial }: { initialQuery?: string }) {
   const runtime = useRuntime();
   const nav = useNavigation();
+  // 公开 flags：niceshoply.catalog.search_v2 开启时展示新版排序提示（未显式 sort 时服务端按最新优先单页返回）。
+  const remoteConfigState = useRemoteConfig();
+  const searchExperience = resolveSearchExperience(resolveAppFeatureFlags(remoteConfigState.config));
   const [q, setQ] = useState(initial ?? '');
   const [minPriceText, setMinPriceText] = useState('');
   const [maxPriceText, setMaxPriceText] = useState('');
@@ -82,6 +86,7 @@ export function SearchScreen({ initialQuery: initial }: { initialQuery?: string 
   return (
     <Screen testID="search-screen">
       <Text style={styles.title}>搜索商品</Text>
+      {searchExperience.v2SortHint ? <Notice text={searchExperience.v2SortHint} /> : null}
       <TextInput
         testID="search-q-input"
         style={styles.input}

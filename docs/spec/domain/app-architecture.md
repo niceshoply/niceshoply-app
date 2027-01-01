@@ -1,7 +1,7 @@
 # 领域规则：独立客户端 App 架构（app-architecture）
 
 > 来源：`niceshoply-shared/docs/00-总纲/02-产品矩阵与系统边界.md` §4.2、`docs/01-产品与领域/01-功能说明与能力矩阵.md` §3、`docs/01-产品与领域/03-核心数据流与状态机.md` §2–§7、`docs/03-AI开发规格包/02-仓库地图与上下文索引.md` §4.2；`contracts/openapi/niceshoply-public-v1.yaml`（public v1）；ADR-019（独立产品仓库）、ADR-012（租户隔离）。
-> 规格卡/ADR 引用：REQ-APP-001..012、UC-APP-001..006、`docs/spec/features/app-mvp.md`、`.agents/reports/w32-app-mvp.md`（W32 / TASK-M3-01）。
+> 规格卡/ADR 引用：REQ-APP-001..012、UC-APP-001..007、`docs/spec/features/app-mvp.md`、`.agents/reports/w32-app-mvp.md`（W32 / TASK-M3-01）、波次 5 报告（D-APP-007 远程 flags 接线 / D-APP-014 vitest `.mts`）。
 > 本文档描述客户端 App 自身的分层、边界、依赖方向与不变量；客户端**不拥有业务主数据**，交易事实（商品、购物车、报价、订单、支付、会员、地址、库存、计价）全部归 `niceshoply` 服务端所有。
 
 ## 1. 聚合与不变量
@@ -10,10 +10,10 @@
 
 | 层 | 目录 | 职责 | 允许依赖 |
 |---|---|---|---|
-| 组合根 / 应用壳 | `src/app/` | `App.tsx`（启动配置校验、Provider、导航壳）、`runtime.ts`（装配所有服务与适配器）、`navigation.ts`（轻量自研路由 reducer）、`providers.tsx`（React Context）、`hooks.ts`（分页 hook） | 可依赖全部下层 |
-| 功能层（业务用例/状态 + 屏幕） | `src/features/<feature>/` | 纯 TS 控制器/reducer/服务/校验（`authFlow.ts`、`pagedList.ts`、`query.ts`、`skuSelection.ts`、`catalogService.ts`、`searchQuery.ts`、`cartState.ts`、`cartService.ts`、`checkoutFlow.ts`、`paymentFlow.ts`、`ordersService.ts`、`orderStatus.ts`、`address*.ts`、`accountService.ts`、`settings.ts`、`compliance.ts`、`cache.ts`、`offlineSync.ts`、`deepLinkRouter.ts`、`pushService.ts`）+ 薄屏幕组件 `screens/*.tsx` | `api/`、`platform/`、`shared/`；屏幕组件额外通过 `app/providers` 注入 runtime/导航（组合根注入，纯逻辑模块不导入 `app/`） |
-| API 访问层 | `src/api/` | 封装 `@niceshoply/sdk-ts`：`client.ts`（`createAppClient`：认证注入、401 刷新重放、幂等键、重试、游客车令牌）、`session.ts`（`SessionManager`：OIDC PKCE、密码登录/注册、刷新、登出）、`oauthCallback.ts`（回调校验纯函数）、`errors.ts`（错误归一与中文映射）、`retry.ts`（退避重试）、`idempotency.ts`（幂等键作用域）、`redact.ts`（日志脱敏）、`types.ts`（契约类型别名）、`config.ts`（重导出配置类型） | `platform/config`、`platform/secureStorage`（类型）、`platform/linking`（类型）、`platform/http`、`@niceshoply/sdk-ts` |
-| 平台适配层 | `src/platform/` | `config.ts`、`remoteConfig.ts`、`storage.ts`（AsyncStorage 抽象 + 内存实现）、`secureStorage.ts`（Keychain/Keystore 抽象 + 品牌标记）、`network.ts`（在线状态）、`linking.ts`（深链/系统浏览器/OIDC 授权会话）、`deepLink.ts`、`push.ts`、`payment.ts`、`http.ts` | 仅标准库/`@niceshoply/sdk-ts` 类型；**不依赖** `api/`、`features/`、`app/` |
+| 组合根 / 应用壳 | `src/app/` | `App.tsx`（启动配置校验、Provider、导航壳、远程维护/公告提示）、`runtime.ts`（装配所有服务与适配器，启动时后台拉取公开 flags）、`navigation.ts`（轻量自研路由 reducer）、`providers.tsx`（React Context：`useRuntime`/`useNavigation`/`useRemoteConfig`）、`hooks.ts`（分页 hook） | 可依赖全部下层 |
+| 功能层（业务用例/状态 + 屏幕） | `src/features/<feature>/` | 纯 TS 控制器/reducer/服务/校验（`authFlow.ts`、`pagedList.ts`、`query.ts`、`skuSelection.ts`、`catalogService.ts`、`searchQuery.ts`、`cartState.ts`、`cartService.ts`、`checkoutFlow.ts`、`paymentFlow.ts`、`ordersService.ts`、`orderStatus.ts`、`address*.ts`、`accountService.ts`、`settings.ts`、`compliance.ts`、`cache.ts`、`offlineSync.ts`、`deepLinkRouter.ts`、`pushService.ts`、`remoteConfig/remoteConfigService.ts`（可订阅远程配置状态）、`remoteConfig/featureFlags.ts`（flag → UI 行为纯函数））+ 薄屏幕组件 `screens/*.tsx` | `api/`、`platform/`、`shared/`；屏幕组件额外通过 `app/providers` 注入 runtime/导航（组合根注入，纯逻辑模块不导入 `app/`） |
+| API 访问层 | `src/api/` | 封装 `@niceshoply/sdk-ts`：`client.ts`（`createAppClient`：认证注入、401 刷新重放、幂等键、重试、游客车令牌、`getFlags` 匿名拉取 `GET /api/v1/meta/flags`）、`session.ts`（`SessionManager`：OIDC PKCE、密码登录/注册、刷新、登出）、`oauthCallback.ts`（回调校验纯函数）、`errors.ts`（错误归一与中文映射）、`retry.ts`（退避重试）、`idempotency.ts`（幂等键作用域）、`redact.ts`（日志脱敏）、`types.ts`（契约类型别名，含 `ClientFlags`）、`config.ts`（重导出配置类型） | `platform/config`、`platform/secureStorage`（类型）、`platform/linking`（类型）、`platform/http`、`@niceshoply/sdk-ts` |
+| 平台适配层 | `src/platform/` | `config.ts`、`remoteConfig.ts`（`RemoteConfig` 白名单清洗 `sanitizeRemoteConfig`、`sanitizeFlagsPayload`、`CLIENT_VISIBLE_FLAG_KEYS`/`FLAG_KEYS`、`createDefaultRemoteConfig`/`isRemoteFlagEnabled`）、`storage.ts`（AsyncStorage 抽象 + 内存实现）、`secureStorage.ts`（Keychain/Keystore 抽象 + 品牌标记）、`network.ts`（在线状态）、`linking.ts`（深链/系统浏览器/OIDC 授权会话）、`deepLink.ts`、`push.ts`、`payment.ts`、`http.ts` | 仅标准库/`@niceshoply/sdk-ts` 类型；**不依赖** `api/`、`features/`、`app/` |
 | 共享层 | `src/shared/` | `money.ts`、`validation.ts`、`format.ts`、`attributeFilter.ts`、`async.ts`、`ui/*`（主题 token 与基础组件 Button/TextField/Feedback/Screen） | 无业务依赖；仅 `ui/` 依赖 `react-native` |
 
 依赖方向（单向，无环）：
@@ -40,11 +40,13 @@ src/app  ──▶  src/features  ──▶  src/api  ──▶  src/platform
 - **I-5 离线缓存白名单**：只缓存 `product-list`、`product-detail`、`collections`、`orders`、`order-detail` 展示数据（带 TTL 与 `source:'cache'`）；拒绝交易/敏感类型（`checkout-quote`、`order-create`、`payment-create`、`payment`、`cart`、`session`）及含令牌/密码/卡号字段的对象。
 - **I-6 输入边界校验**：配置、远程配置、深链、注册/登录/地址/资料/订单查询/数量/手机号在发起请求前做本地校验；错误统一为中文用户消息（`toUserMessage`）。
 - **I-7 失败隔离**：推送注册、深链路由、缓存写入、远程配置/合规占位、订单刷新同步（`syncOrderBestEffort`）等非关键路径异常不得中断登录、浏览、下单、支付主流程。
+- **I-8 远程配置安全子集**：远程配置/公开 flags 只能经 `sanitizeFlagsPayload` → `sanitizeRemoteConfig` 白名单清洗后进入 `runtime.remoteConfig` 状态；只消费 `CLIENT_VISIBLE_FLAG_KEYS` 中已登记且 `client_visible=true` 的 flag 布尔值（`variant` 丢弃、未登记 key 忽略）；`GET /api/v1/meta/flags` 为匿名请求（不附带 Authorization、不触发令牌刷新/会话过期）；离线/失败/非法响应静默回落 `createDefaultRemoteConfig()`（全部 flag 关闭）且不阻塞启动。
 
 ## 2. 状态机
 
 | 状态机 | 当前状态 | 动作 | 目标状态 | 约束 |
 |---|---|---|---|---|
+| 远程配置 `RemoteConfigService`（`features/remoteConfig/remoteConfigService.ts`） | idle | `refresh()`（`AppRuntime.start()` 后台触发，不 await） | loading → ready / fallback | 经 `AppClient.getFlags()` 匿名拉取 `GET /api/v1/meta/flags`；`sanitizeFlagsPayload` 清洗；失败/非法回落默认配置（flag 全部关闭），`refresh()` 不 reject；并发 `refresh()` 复用同一 Promise |
 | 认证流程 `authFlowReducer`（`features/auth/authFlow.ts`） | idle | `loginWithOidc` 生成授权 URL | authorizing | pending 写 SecureStorage；`onAuthorizeUrl` 注入系统授权会话 |
 | | authorizing/idle | `completeOidcCallback(callbackUrl)` | exchanging | 回调经 `redeemAuthorizationCode` 校验 |
 | | exchanging | token 交换成功 | authenticated | 保存会话 → `cart.afterLogin()` → `push.register()`（best-effort） |
